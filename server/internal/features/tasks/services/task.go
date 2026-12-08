@@ -264,23 +264,9 @@ func (service *TaskService) BatchTrashTasks(ctx context.Context, userId int64, t
 			}
 		}
 
-		lowestTrashedTaskRank, err := service.taskStore.GetLowestTrashedTaskRank(ctx, transaction, userId)
+		ranks, err := service.rankService.GetPrependTrashedRanks(ctx, transaction, userId, len(taskIds))
 		if err != nil {
 			return nil, err
-		}
-
-		upperRankBoundary := ""
-		if lowestTrashedTaskRank != nil {
-			upperRankBoundary = *lowestTrashedTaskRank
-		}
-		ranks := make([]string, len(taskIds))
-		for index := len(taskIds) - 1; index >= 0; index-- {
-			rank, err := fracdex.KeyBetween("", upperRankBoundary)
-			if err != nil {
-				return nil, err
-			}
-			ranks[index] = rank
-			upperRankBoundary = rank
 		}
 
 		if err := service.taskStore.TrashTasks(ctx, transaction, userId, taskIds, ranks); err != nil {

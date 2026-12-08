@@ -81,6 +81,26 @@ func (service RankService) GetPrependTrashedRank(ctx context.Context, transactio
 	return rank, nil
 }
 
+func (service RankService) GetPrependTrashedRanks(ctx context.Context, transaction *sqlx.Tx, userId int64, count int) ([]string, error) {
+	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("getting ranks for prepending to trashed task partition failed")
+
+	lowestRank, err := service.taskStore.GetLowestTrashedTaskRank(ctx, transaction, userId)
+	if err != nil {
+		return nil, wrapUnexpectedError(err)
+	}
+
+	ranks := make([]string, count)
+	for index := len(ranks) - 1; index >= 0; index-- {
+		rank, err := calculatePrependRank(lowestRank)
+		if err != nil {
+			return nil, wrapUnexpectedError(err)
+		}
+		ranks[index] = rank
+		lowestRank = &rank
+	}
+	return ranks, nil
+}
+
 func calculatePrependRank(lowestRank *string) (string, error) {
 	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("calculating prepending rank failed")
 
