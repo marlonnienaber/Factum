@@ -509,8 +509,8 @@ func (store *TaskStore) UpdateTask(ctx context.Context, transaction *sqlx.Tx, ta
 	return nil
 }
 
-func (store *TaskStore) GetHighestUndatedUntrashedOpenTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64) (*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving highest undated untrashed undone task rank failed")
+func (store *TaskStore) GetLowestUndatedUntrashedOpenTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64) (*string, error) {
+	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest undated untrashed undone task rank failed")
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -520,7 +520,7 @@ func (store *TaskStore) GetHighestUndatedUntrashedOpenTaskRank(ctx context.Conte
 		  AND date IS NULL
 		  AND trashed = FALSE
 		  AND done = FALSE
-		ORDER BY rank DESC
+		ORDER BY rank ASC
 		LIMIT 1
 	`, userId)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -533,8 +533,8 @@ func (store *TaskStore) GetHighestUndatedUntrashedOpenTaskRank(ctx context.Conte
 	return &rank, nil
 }
 
-func (store *TaskStore) GetHighestDatedUntrashedOpenTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving highest dated untrashed open task rank failed")
+func (store *TaskStore) GetLowestDatedUntrashedOpenTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (*string, error) {
+	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest dated untrashed open task rank failed")
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -544,7 +544,7 @@ func (store *TaskStore) GetHighestDatedUntrashedOpenTaskRank(ctx context.Context
 		  AND date = $2
 		  AND trashed = FALSE
 		  AND done = FALSE
-		ORDER BY rank DESC
+		ORDER BY rank ASC
 		LIMIT 1
 	`, userId, date)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -557,8 +557,8 @@ func (store *TaskStore) GetHighestDatedUntrashedOpenTaskRank(ctx context.Context
 	return &rank, nil
 }
 
-func (store *TaskStore) GetHighestDatedUntrashedDoneTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving highest dated untrashed done task rank failed")
+func (store *TaskStore) GetLowestDatedUntrashedDoneTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (*string, error) {
+	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest dated untrashed done task rank failed")
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -568,7 +568,7 @@ func (store *TaskStore) GetHighestDatedUntrashedDoneTaskRank(ctx context.Context
 		  AND date = $2
 		  AND trashed = FALSE
 		  AND done = TRUE
-		ORDER BY rank DESC
+		ORDER BY rank ASC
 		LIMIT 1
 	`, userId, date)
 	if errors.Is(err, sql.ErrNoRows) {

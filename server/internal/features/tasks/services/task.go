@@ -31,17 +31,20 @@ type TaskService struct {
 	db            *sqlx.DB
 	taskStore     *stores.TaskStore
 	categoryStore *categoriesStores.CategoryStore
+	rankService   *RankService
 }
 
 func NewTaskService(
 	db *sqlx.DB,
 	taskStore *stores.TaskStore,
 	categoryStore *categoriesStores.CategoryStore,
+	rankService *RankService,
 ) *TaskService {
 	return &TaskService{
 		db:            db,
 		taskStore:     taskStore,
 		categoryStore: categoryStore,
+		rankService:   rankService,
 	}
 }
 
@@ -65,21 +68,12 @@ func (service *TaskService) CreateTask(ctx context.Context, userId int64, reques
 			return nil, stores.ErrCategoryNotFound
 		}
 
-		var highestRank *string
+		var rank string
 		if request.Date == nil {
-			highestRank, err = service.taskStore.GetHighestUndatedUntrashedOpenTaskRank(ctx, transaction, userId)
+			rank, err = service.rankService.GetPrependUndatedUntrashedOpenRank(ctx, transaction, userId)
 		} else {
-			highestRank, err = service.taskStore.GetHighestDatedUntrashedOpenTaskRank(ctx, transaction, userId, request.Date)
+			rank, err = service.rankService.GetPrependDatedUntrashedOpenRank(ctx, transaction, userId, request.Date)
 		}
-		if err != nil {
-			return nil, err
-		}
-
-		lowerRankBoundary := ""
-		if highestRank != nil {
-			lowerRankBoundary = *highestRank
-		}
-		rank, err := fracdex.KeyBetween(lowerRankBoundary, "")
 		if err != nil {
 			return nil, err
 		}
@@ -121,24 +115,15 @@ func (service *TaskService) UpdateTask(ctx context.Context, userId int64, reques
 		dateChanged := !datesAreEqual(task.Date, request.Date)
 		targetPartitionChanged := !task.Trashed && dateChanged
 		if targetPartitionChanged {
-			var highestRank *string
+			var rank string
 			switch {
 			case request.Date == nil:
-				highestRank, err = service.taskStore.GetHighestUndatedUntrashedOpenTaskRank(ctx, transaction, userId)
+				rank, err = service.rankService.GetPrependUndatedUntrashedOpenRank(ctx, transaction, userId)
 			case updatedDone:
-				highestRank, err = service.taskStore.GetHighestDatedUntrashedDoneTaskRank(ctx, transaction, userId, request.Date)
+				rank, err = service.rankService.GetPrependDatedUntrashedDoneRank(ctx, transaction, userId, request.Date)
 			default:
-				highestRank, err = service.taskStore.GetHighestDatedUntrashedOpenTaskRank(ctx, transaction, userId, request.Date)
+				rank, err = service.rankService.GetPrependDatedUntrashedOpenRank(ctx, transaction, userId, request.Date)
 			}
-			if err != nil {
-				return nil, err
-			}
-
-			lowerRankBoundary := ""
-			if highestRank != nil {
-				lowerRankBoundary = *highestRank
-			}
-			rank, err := fracdex.KeyBetween(lowerRankBoundary, "")
 			if err != nil {
 				return nil, err
 			}
@@ -241,15 +226,7 @@ func (service *TaskService) TrashTask(ctx context.Context, userId int64, taskId 
 			return nil, ErrTaskAlreadyTrashed
 		}
 
-		lowestTrashedTaskRank, err := service.taskStore.GetLowestTrashedTaskRank(ctx, transaction, userId)
-		if err != nil {
-			return nil, err
-		}
-		upperRankBoundary := ""
-		if lowestTrashedTaskRank != nil {
-			upperRankBoundary = *lowestTrashedTaskRank
-		}
-		rank, err := fracdex.KeyBetween("", upperRankBoundary)
+		rank, err := service.rankService.GetPrependTrashedRank(ctx, transaction, userId)
 		if err != nil {
 			return nil, err
 		}
@@ -337,27 +314,19 @@ func (service *TaskService) RestoreTask(ctx context.Context, userId int64, taskI
 			return nil, ErrTaskAlreadyRestored
 		}
 
-		var highestRank *string
+		var rank string
 		switch {
 		case task.Date == nil:
-			highestRank, err = service.taskStore.GetHighestUndatedUntrashedOpenTaskRank(ctx, transaction, userId)
+			rank, err = service.rankService.GetPrependUndatedUntrashedOpenRank(ctx, transaction, userId)
 		case task.Done:
-			highestRank, err = service.taskStore.GetHighestDatedUntrashedDoneTaskRank(ctx, transaction, userId, task.Date)
+			rank, err = service.rankService.GetPrependDatedUntrashedDoneRank(ctx, transaction, userId, task.Date)
 		default:
-			highestRank, err = service.taskStore.GetHighestDatedUntrashedOpenTaskRank(ctx, transaction, userId, task.Date)
+			rank, err = service.rankService.GetPrependDatedUntrashedOpenRank(ctx, transaction, userId, task.Date)
 		}
 		if err != nil {
 			return nil, err
 		}
 
-		previousTaskRank := ""
-		if highestRank != nil {
-			previousTaskRank = *highestRank
-		}
-		rank, err := fracdex.KeyBetween(previousTaskRank, "")
-		if err != nil {
-			return nil, err
-		}
 		if err := service.taskStore.RestoreTask(ctx, transaction, userId, taskId, rank); err != nil {
 			return nil, err
 		}
@@ -397,20 +366,12 @@ func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, ta
 			return &transport.ToggleTaskDoneResponse{Date: *task.Date}, nil
 		}
 
-		var highestRank *string
+		var rank string
 		if task.Done {
-			highestRank, err = service.taskStore.GetHighestDatedUntrashedDoneTaskRank(ctx, transaction, userId, task.Date)
+			rank, err = service.rankService.GetPrependDatedUntrashedDoneRank(ctx, transaction, userId, task.Date)
 		} else {
-			highestRank, err = service.taskStore.GetHighestDatedUntrashedOpenTaskRank(ctx, transaction, userId, task.Date)
+			rank, err = service.rankService.GetPrependDatedUntrashedOpenRank(ctx, transaction, userId, task.Date)
 		}
-		if err != nil {
-			return nil, err
-		}
-		previousTaskRank := ""
-		if highestRank != nil {
-			previousTaskRank = *highestRank
-		}
-		rank, err := fracdex.KeyBetween(previousTaskRank, "")
 		if err != nil {
 			return nil, err
 		}

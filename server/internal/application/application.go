@@ -43,7 +43,8 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 	categoryStore := categoriesStores.NewCategoryStore(db)
 	categoryService := categoriesServices.NewCategoryService(db, categoryStore)
 	taskStore := tasksStores.NewTaskStore(db)
-	taskService := tasksServices.NewTaskService(db, taskStore, categoryStore)
+	rankService := tasksServices.NewRankService(taskStore)
+	taskService := tasksServices.NewTaskService(db, taskStore, categoryStore, rankService)
 
 	app := gin.Default()
 	app.Use(shared.NewSessionConfigurationMiddleware(env, db))
