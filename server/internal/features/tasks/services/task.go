@@ -553,7 +553,7 @@ func (service *TaskService) assignRanksForBatchDoneUpdate(
 		countsByDate[date] = len(tasks)
 	}
 
-	ranksByDate, err := service.rankService.GetPrependUntrashedRanksByDate(ctx, transaction, userId, countsByDate, targetDoneState)
+	ranksByDate, err := service.rankService.GetPrependBatchToggleDoneRanks(ctx, transaction, userId, countsByDate, targetDoneState)
 	if err != nil {
 		return err
 	}

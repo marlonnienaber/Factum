@@ -96,7 +96,7 @@ func (service RankService) GetPrependTrashedRanks(ctx context.Context, transacti
 	return ranks, nil
 }
 
-func (service RankService) GetPrependUntrashedRanksByDate(
+func (service RankService) GetPrependBatchToggleDoneRanks(
 	ctx context.Context,
 	transaction *sqlx.Tx,
 	userId int64,
