@@ -276,7 +276,7 @@ func (store *TaskStore) UpdateTaskForDragAndDrop(ctx context.Context, transactio
 	return nil
 }
 
-func (store *TaskStore) GetRankOfSuccessorTaskForTaskDragAndDrop(
+func (store *TaskStore) GetSuccessorTaskRankForDragAndDrop(
 	ctx context.Context,
 	transaction *sqlx.Tx,
 	userId int64,

@@ -12,7 +12,6 @@ import (
 	"github.com/marlonnienaber/Factum/server/internal/features/tasks/types/transport"
 	"github.com/marlonnienaber/Factum/server/internal/features/tasks/utils"
 	"github.com/marlonnienaber/Factum/server/internal/shared"
-	"roci.dev/fracdex"
 )
 
 var (
@@ -170,24 +169,7 @@ func (service *TaskService) DragAndDropTask(ctx context.Context, userId int64, t
 			return nil, ErrRequestDataRepresentInvalidDragAndDropGesture
 		}
 
-		previousTaskRank, err := service.getPreviousTaskRankForTaskDragAndDrop(ctx, transaction, userId, taskId, request)
-		if err != nil {
-			return nil, err
-		}
-		successorTaskRank, err := service.taskStore.GetRankOfSuccessorTaskForTaskDragAndDrop(
-			ctx,
-			transaction,
-			userId,
-			taskId,
-			request.Date,
-			request.Done,
-			request.Trashed,
-			previousTaskRank,
-		)
-		if err != nil {
-			return nil, err
-		}
-		rank, err := fracdex.KeyBetween(previousTaskRank, successorTaskRank)
+		rank, err := service.rankService.GetDragAndDropRank(ctx, transaction, userId, taskId, request)
 		if err != nil {
 			return nil, err
 		}
@@ -460,36 +442,6 @@ func (service *TaskService) BatchOpenTasks(ctx context.Context, userId int64, ta
 	}
 
 	return response, nil
-}
-
-func (service *TaskService) getPreviousTaskRankForTaskDragAndDrop(
-	ctx context.Context,
-	transaction *sqlx.Tx,
-	userId int64,
-	taskId int64,
-	request transport.TaskDragAndDropRequest,
-) (string, error) {
-	if request.PreviousTaskId == nil {
-		return "", nil
-	}
-	if *request.PreviousTaskId == taskId {
-		return "", ErrRequestDataRepresentInvalidDragAndDropGesture
-	}
-
-	previousTask, err := service.taskStore.GetTaskByIdForUser(ctx, transaction, *request.PreviousTaskId, userId)
-	if err != nil {
-		if errors.Is(err, stores.ErrTaskNotFound) {
-			return "", ErrPreviousTaskNotFound
-		}
-		return "", err
-	}
-	previousTaskIsInTargetPartition := previousTask.Trashed == request.Trashed &&
-		(request.Trashed || utils.DatesAreEqual(previousTask.Date, request.Date) && previousTask.Done == request.Done)
-	if !previousTaskIsInTargetPartition {
-		return "", ErrRequestDataRepresentInvalidDragAndDropGesture
-	}
-
-	return previousTask.Rank, nil
 }
 
 func (service *TaskService) checkThatTasksAreOpen(tasks []*domain.Task) error {
