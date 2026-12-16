@@ -153,23 +153,23 @@ func (store *TaskStore) GetTasksByIdsForUser(ctx context.Context, transaction *s
 	return tasks, nil
 }
 
-func (store *TaskStore) GetHighestUntrashedTaskRanksByDate(
+func (store *TaskStore) GetLowestUntrashedTaskRanksByDate(
 	ctx context.Context,
 	transaction *sqlx.Tx,
 	userId int64,
 	dates []shared.Date,
 	done bool,
-) (map[shared.Date]string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving highest untrashed task ranks by date failed")
+) (map[shared.Date]*string, error) {
+	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest untrashed task ranks by date failed")
 
 	if len(dates) == 0 {
-		return map[shared.Date]string{}, nil
+		return map[shared.Date]*string{}, nil
 	}
 
 	var dateAndRankPairs []dateAndRankPair
 	err := transaction.SelectContext(ctx, &dateAndRankPairs, `
 		SELECT date,
-		       MAX(rank) AS rank
+		       MIN(rank) AS rank
 		FROM tasks
 		WHERE user_id = $1
 		  AND date = ANY($2::DATE[])
@@ -181,11 +181,12 @@ func (store *TaskStore) GetHighestUntrashedTaskRanksByDate(
 		return nil, wrapUnexpectedError(err)
 	}
 
-	highestRanksByDate := make(map[shared.Date]string, len(dateAndRankPairs))
-	for _, dateWithHighestRank := range dateAndRankPairs {
-		highestRanksByDate[dateWithHighestRank.Date] = dateWithHighestRank.Rank
+	lowestRanksByDate := make(map[shared.Date]*string, len(dateAndRankPairs))
+	for index := range dateAndRankPairs {
+		pair := &dateAndRankPairs[index]
+		lowestRanksByDate[pair.Date] = &pair.Rank
 	}
-	return highestRanksByDate, nil
+	return lowestRanksByDate, nil
 }
 
 func (store *TaskStore) BatchUpdateDoneForUntrashedTasks(

@@ -89,14 +89,59 @@ func (service RankService) GetPrependTrashedRanks(ctx context.Context, transacti
 		return nil, wrapUnexpectedError(err)
 	}
 
+	ranks, err := calculatePrependRanks(lowestRank, count)
+	if err != nil {
+		return nil, wrapUnexpectedError(err)
+	}
+	return ranks, nil
+}
+
+func (service RankService) GetPrependUntrashedRanksByDate(
+	ctx context.Context,
+	transaction *sqlx.Tx,
+	userId int64,
+	countsByDate map[shared.Date]int,
+	done bool,
+) (map[shared.Date][]string, error) {
+	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("getting ranks for prepending to dated untrashed task partitions failed")
+
+	dates := make([]shared.Date, 0, len(countsByDate))
+	for date := range countsByDate {
+		dates = append(dates, date)
+	}
+	lowestRanksByDate, err := service.taskStore.GetLowestUntrashedTaskRanksByDate(ctx, transaction, userId, dates, done)
+	if err != nil {
+		return nil, wrapUnexpectedError(err)
+	}
+
+	ranksByDate := make(map[shared.Date][]string, len(countsByDate))
+	for date, count := range countsByDate {
+		lowestRank := lowestRanksByDate[date]
+		ranks, err := calculatePrependRanks(lowestRank, count)
+		if err != nil {
+			return nil, wrapUnexpectedError(err)
+		}
+		ranksByDate[date] = ranks
+	}
+	return ranksByDate, nil
+}
+
+func calculatePrependRanks(lowestRank *string, count int) ([]string, error) {
+	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("calculating prepending ranks failed")
+
+	upperBoundary := ""
+	if lowestRank != nil {
+		upperBoundary = *lowestRank
+	}
+
 	ranks := make([]string, count)
 	for index := len(ranks) - 1; index >= 0; index-- {
-		rank, err := calculatePrependRank(lowestRank)
+		rank, err := fracdex.KeyBetween("", upperBoundary)
 		if err != nil {
 			return nil, wrapUnexpectedError(err)
 		}
 		ranks[index] = rank
-		lowestRank = &rank
+		upperBoundary = rank
 	}
 	return ranks, nil
 }

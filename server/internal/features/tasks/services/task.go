@@ -10,6 +10,7 @@ import (
 	"github.com/marlonnienaber/Factum/server/internal/features/tasks/stores"
 	"github.com/marlonnienaber/Factum/server/internal/features/tasks/types/domain"
 	"github.com/marlonnienaber/Factum/server/internal/features/tasks/types/transport"
+	"github.com/marlonnienaber/Factum/server/internal/features/tasks/utils"
 	"github.com/marlonnienaber/Factum/server/internal/shared"
 	"roci.dev/fracdex"
 )
@@ -112,7 +113,7 @@ func (service *TaskService) UpdateTask(ctx context.Context, userId int64, reques
 			updatedDone = false
 		}
 
-		dateChanged := !datesAreEqual(task.Date, request.Date)
+		dateChanged := !utils.DatesAreEqual(task.Date, request.Date)
 		targetPartitionChanged := !task.Trashed && dateChanged
 		if targetPartitionChanged {
 			var rank string
@@ -164,7 +165,7 @@ func (service *TaskService) DragAndDropTask(ctx context.Context, userId int64, t
 			return nil, err
 		}
 
-		isValidDragAndDropAction := service.isValidDragAndDropAction(task, request)
+		isValidDragAndDropAction := utils.IsValidDragAndDropAction(task, request)
 		if !isValidDragAndDropAction {
 			return nil, ErrRequestDataRepresentInvalidDragAndDropGesture
 		}
@@ -483,126 +484,12 @@ func (service *TaskService) getPreviousTaskRankForTaskDragAndDrop(
 		return "", err
 	}
 	previousTaskIsInTargetPartition := previousTask.Trashed == request.Trashed &&
-		(request.Trashed || datesAreEqual(previousTask.Date, request.Date) && previousTask.Done == request.Done)
+		(request.Trashed || utils.DatesAreEqual(previousTask.Date, request.Date) && previousTask.Done == request.Done)
 	if !previousTaskIsInTargetPartition {
 		return "", ErrRequestDataRepresentInvalidDragAndDropGesture
 	}
 
 	return previousTask.Rank, nil
-}
-
-func (service *TaskService) isValidDragAndDropAction(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	isMovingFromDatedOpenUntrashedToDatedDoneUntrashed := service.isMovingFromDatedOpenUntrashedToDatedDoneUntrashed(task, request)
-	isMovingFromDatedDoneUntrashedToDatedOpenUntrashed := service.isMovingFromDatedDoneUntrashedToDatedOpenUntrashed(task, request)
-	isMovingWithinDatedOpenUntrashed := service.isMovingWithinDatedOpenUntrashed(task, request)
-	isMovingWithinDatedDoneUntrashed := service.isMovingWithinDatedDoneUntrashed(task, request)
-
-	isValidWorkbenchAction := isMovingFromDatedOpenUntrashedToDatedDoneUntrashed ||
-		isMovingFromDatedDoneUntrashedToDatedOpenUntrashed ||
-		isMovingWithinDatedOpenUntrashed ||
-		isMovingWithinDatedDoneUntrashed
-
-	isMovingFromDatedOpenUntrashedToDatedOpenUntrashed := service.isMovingFromDatedOpenUntrashedToDatedOpenUntrashed(task, request)
-	isMovingFromDatedOpenUntrashedToUndatedOpenUntrashed := service.isMovingFromDatedOpenUntrashedToUndatedOpenUntrashed(task, request)
-	isMovingFromUndatedOpenUntrashedToDatedOpenUntrashed := service.isMovingFromUndatedOpenUntrashedToDatedOpenUntrashed(task, request)
-	isMovingWithinUndatedOpenUntrashed := service.isMovingWithinUndatedOpenUntrashed(task, request)
-
-	isValidBacklogAction := isMovingFromDatedOpenUntrashedToDatedOpenUntrashed ||
-		isMovingFromDatedOpenUntrashedToUndatedOpenUntrashed ||
-		isMovingFromUndatedOpenUntrashedToDatedOpenUntrashed ||
-		isMovingWithinDatedOpenUntrashed ||
-		isMovingWithinUndatedOpenUntrashed
-
-	isMovingFromDatedDoneUntrashedToDatedDoneUntrashed := service.isMovingFromDatedDoneUntrashedToDatedDoneUntrashed(task, request)
-	isMovingFromDatedDoneUntrashedToDatedDoneTrashed := service.isMovingFromDatedDoneUntrashedToDatedDoneTrashed(task, request)
-	isMovingFromTrashedToDatedDoneUntrashed := service.isMovingFromTrashedToDatedDoneUntrashed(task, request)
-	isMovingWithinTrashed := service.isMovingWithinTrashed(task, request)
-
-	isValidArchiveAction := isMovingFromDatedDoneUntrashedToDatedDoneUntrashed ||
-		isMovingFromDatedDoneUntrashedToDatedDoneTrashed ||
-		isMovingFromTrashedToDatedDoneUntrashed ||
-		isMovingWithinDatedDoneUntrashed ||
-		isMovingWithinTrashed
-
-	return isValidWorkbenchAction || isValidBacklogAction || isValidArchiveAction
-}
-
-func (service *TaskService) isMovingFromDatedOpenUntrashedToDatedDoneUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedOpenUntrashed := task.Date != nil && !task.Done && !task.Trashed
-	targetIsSameDatedDoneUntrashed := datesAreEqual(task.Date, request.Date) && request.Done && !request.Trashed
-	return taskIsDatedOpenUntrashed && targetIsSameDatedDoneUntrashed
-}
-
-func (service *TaskService) isMovingFromDatedDoneUntrashedToDatedOpenUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedDoneUntrashed := task.Date != nil && task.Done && !task.Trashed
-	targetIsSameDatedOpenUntrashed := datesAreEqual(task.Date, request.Date) && !request.Done && !request.Trashed
-	return taskIsDatedDoneUntrashed && targetIsSameDatedOpenUntrashed
-}
-
-func (service *TaskService) isMovingWithinDatedOpenUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedOpenUntrashed := task.Date != nil && !task.Done && !task.Trashed
-	targetIsSameDatedOpenUntrashed := datesAreEqual(task.Date, request.Date) && !request.Done && !request.Trashed
-	return taskIsDatedOpenUntrashed && targetIsSameDatedOpenUntrashed
-}
-
-func (service *TaskService) isMovingWithinDatedDoneUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedDoneUntrashed := task.Date != nil && task.Done && !task.Trashed
-	targetIsSameDatedDoneUntrashed := datesAreEqual(task.Date, request.Date) && request.Done && !request.Trashed
-	return taskIsDatedDoneUntrashed && targetIsSameDatedDoneUntrashed
-}
-
-func (service *TaskService) isMovingFromDatedOpenUntrashedToDatedOpenUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedOpenUntrashed := task.Date != nil && !task.Done && !task.Trashed
-	targetIsDifferentDatedOpenUntrashed := request.Date != nil && !datesAreEqual(task.Date, request.Date) && !request.Done && !request.Trashed
-	return taskIsDatedOpenUntrashed && targetIsDifferentDatedOpenUntrashed
-}
-
-func (service *TaskService) isMovingFromDatedOpenUntrashedToUndatedOpenUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedOpenUntrashed := task.Date != nil && !task.Done && !task.Trashed
-	targetIsUndatedOpenUntrashed := request.Date == nil && !request.Done && !request.Trashed
-	return taskIsDatedOpenUntrashed && targetIsUndatedOpenUntrashed
-}
-
-func (service *TaskService) isMovingFromUndatedOpenUntrashedToDatedOpenUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsUndatedOpenUntrashed := task.Date == nil && !task.Done && !task.Trashed
-	targetIsDatedOpenUntrashed := request.Date != nil && !request.Done && !request.Trashed
-	return taskIsUndatedOpenUntrashed && targetIsDatedOpenUntrashed
-}
-
-func (service *TaskService) isMovingWithinUndatedOpenUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsUndatedOpenUntrashed := task.Date == nil && !task.Done && !task.Trashed
-	targetIsUndatedOpenUntrashed := request.Date == nil && !request.Done && !request.Trashed
-	return taskIsUndatedOpenUntrashed && targetIsUndatedOpenUntrashed
-}
-
-func (service *TaskService) isMovingFromDatedDoneUntrashedToDatedDoneUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedDoneUntrashed := task.Date != nil && task.Done && !task.Trashed
-	targetIsDifferentDatedDoneUntrashed := request.Date != nil && !datesAreEqual(task.Date, request.Date) && request.Done && !request.Trashed
-	return taskIsDatedDoneUntrashed && targetIsDifferentDatedDoneUntrashed
-}
-
-func (service *TaskService) isMovingFromDatedDoneUntrashedToDatedDoneTrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedDoneUntrashed := task.Date != nil && task.Done && !task.Trashed
-	targetIsDatedDoneTrashed := request.Date != nil && request.Done && request.Trashed
-	return taskIsDatedDoneUntrashed && targetIsDatedDoneTrashed
-}
-
-func (service *TaskService) isMovingFromTrashedToDatedDoneUntrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	taskIsDatedDoneTrashed := task.Date != nil && task.Done && task.Trashed
-	taskIsDatedOpenTrashed := task.Date != nil && !task.Done && task.Trashed
-	taskIsUndatedOpenTrashed := task.Date == nil && !task.Done && task.Trashed
-	targetIsDatedDoneUntrashed := request.Date != nil && request.Done && !request.Trashed
-	return (taskIsDatedDoneTrashed || taskIsDatedOpenTrashed || taskIsUndatedOpenTrashed) && targetIsDatedDoneUntrashed
-}
-
-func (service *TaskService) isMovingWithinTrashed(task *domain.Task, request transport.TaskDragAndDropRequest) bool {
-	isMovingWithinDatedDoneTrashed := task.Date != nil && task.Done && task.Trashed &&
-		datesAreEqual(task.Date, request.Date) && request.Done && request.Trashed
-	isMovingWithinDatedOpenTrashed := task.Date != nil && !task.Done && task.Trashed &&
-		datesAreEqual(task.Date, request.Date) && !request.Done && request.Trashed
-	isMovingWithinUndatedOpenTrashed := task.Date == nil && !task.Done && task.Trashed &&
-		datesAreEqual(task.Date, request.Date) && !request.Done && request.Trashed
-	return isMovingWithinDatedDoneTrashed || isMovingWithinDatedOpenTrashed || isMovingWithinUndatedOpenTrashed
 }
 
 func (service *TaskService) checkThatTasksAreOpen(tasks []*domain.Task) error {
@@ -655,36 +542,24 @@ func (service *TaskService) assignRanksForBatchDoneUpdate(
 	targetDoneState bool,
 	tasks []*domain.Task,
 ) error {
-	taskDates := make([]shared.Date, 0)
 	tasksByDate := make(map[shared.Date][]*domain.Task)
 	for _, task := range tasks {
 		taskDate := *task.Date
-		if _, exists := tasksByDate[taskDate]; !exists {
-			taskDates = append(taskDates, taskDate)
-		}
 		tasksByDate[taskDate] = append(tasksByDate[taskDate], task)
 	}
 
-	highestRanksByDate, err := service.taskStore.GetHighestUntrashedTaskRanksByDate(
-		ctx,
-		transaction,
-		userId,
-		taskDates,
-		targetDoneState,
-	)
+	countsByDate := make(map[shared.Date]int, len(tasksByDate))
+	for date, tasks := range tasksByDate {
+		countsByDate[date] = len(tasks)
+	}
+
+	ranksByDate, err := service.rankService.GetPrependUntrashedRanksByDate(ctx, transaction, userId, countsByDate, targetDoneState)
 	if err != nil {
 		return err
 	}
-
-	for _, taskDate := range taskDates {
-		lowerRankBoundary := highestRanksByDate[taskDate]
-		for _, task := range tasksByDate[taskDate] {
-			rank, err := fracdex.KeyBetween(lowerRankBoundary, "")
-			if err != nil {
-				return err
-			}
-			task.Rank = rank
-			lowerRankBoundary = rank
+	for date, tasks := range tasksByDate {
+		for index, task := range tasks {
+			task.Rank = ranksByDate[date][index]
 		}
 	}
 	return nil
@@ -722,12 +597,4 @@ func (service *TaskService) createBatchTrashTasksResponse(taskIds []int64, ranks
 		})
 	}
 	return response
-}
-
-func datesAreEqual(firstDate *shared.Date, secondDate *shared.Date) bool {
-	if firstDate == nil || secondDate == nil {
-		return firstDate == nil && secondDate == nil
-	}
-
-	return firstDate.Time.Equal(secondDate.Time)
 }
