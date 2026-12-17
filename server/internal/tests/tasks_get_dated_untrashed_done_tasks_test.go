@@ -375,7 +375,7 @@ func TestTasksGetDatedUntrashedDoneTasksFiltersByCategoryIds(t *testing.T) {
 	taskDate := shared.NewDate(time.Now())
 	firstCategoryTasks := support.PrepareDoneDatedUntrashedTasks(t, app, firstCategory.Id, taskDate, cookies...)
 	secondCategoryTasks := support.PrepareDoneDatedUntrashedTasks(t, app, secondCategory.Id, taskDate, cookies...)
-	expectedTasks := append(firstCategoryTasks, secondCategoryTasks...)
+	expectedTasks := append(secondCategoryTasks, firstCategoryTasks...)
 	support.PrepareDoneDatedUntrashedTasks(t, app, thirdCategory.Id, taskDate, cookies...)
 
 	resp := support.MakeJsonRequest(
@@ -521,7 +521,7 @@ func TestTasksGetDatedUntrashedDoneTasksHasMore(t *testing.T) {
 	taskDate := shared.NewDate(time.Now())
 	allTasks := make([]tasksTransport.DatedUntrashedTaskResponse, 0, taskBatchSize+1)
 	for range 17 {
-		allTasks = append(allTasks, support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, taskDate, cookies...)...)
+		allTasks = append(support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, taskDate, cookies...), allTasks...)
 	}
 
 	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-done", nil, cookies...)

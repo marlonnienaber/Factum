@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -202,6 +203,8 @@ func PrepareOpenUndatedUntrashedTasks(
 			Rank:       response.Rank,
 		})
 	}
+	slices.Reverse(tasks)
+
 	return tasks
 }
 
@@ -229,6 +232,8 @@ func PrepareOpenDatedUntrashedTasks(
 			Rank:       response.Rank,
 		})
 	}
+	slices.Reverse(tasks)
+
 	return tasks
 }
 
@@ -251,6 +256,8 @@ func PrepareDoneDatedUntrashedTasks(
 		tasks[index].Date = toggleResponse.Date
 		tasks[index].Rank = *toggleResponse.Rank
 	}
+	slices.Reverse(tasks)
+
 	return tasks
 }
 
