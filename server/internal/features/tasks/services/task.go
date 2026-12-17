@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -49,7 +50,7 @@ func NewTaskService(
 }
 
 func (service *TaskService) CreateTask(ctx context.Context, userId int64, request transport.CreateTaskRequest) (*transport.CreateTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("creating task failed")
+	errorTraceMessage := "creating task failed"
 
 	task, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) (*transport.CreateTaskResponse, error) {
 		taskCount, err := service.taskStore.CountTasksForUser(ctx, transaction, userId)
@@ -84,14 +85,14 @@ func (service *TaskService) CreateTask(ctx context.Context, userId int64, reques
 		if errors.Is(err, stores.ErrCategoryNotFound) || errors.Is(err, ErrMaximumTaskCountReached) {
 			return nil, err
 		}
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return task, nil
 }
 
 func (service *TaskService) UpdateTask(ctx context.Context, userId int64, request transport.UpdateTaskRequest) (*transport.UpdateTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating task failed")
+	errorTraceMessage := "updating task failed"
 
 	taskResponse, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) (*transport.UpdateTaskResponse, error) {
 		task, err := service.taskStore.GetTaskByIdForUser(ctx, transaction, request.Id, userId)
@@ -148,7 +149,7 @@ func (service *TaskService) UpdateTask(ctx context.Context, userId int64, reques
 			errors.Is(err, stores.ErrCategoryNotFound):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 
@@ -156,7 +157,7 @@ func (service *TaskService) UpdateTask(ctx context.Context, userId int64, reques
 }
 
 func (service *TaskService) DragAndDropTask(ctx context.Context, userId int64, taskId int64, request transport.TaskDragAndDropRequest) (*transport.TaskDragAndDropResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("dragging and dropping task failed")
+	errorTraceMessage := "dragging and dropping task failed"
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) (*transport.TaskDragAndDropResponse, error) {
 		task, err := service.taskStore.GetTaskByIdForUser(ctx, transaction, taskId, userId)
@@ -191,14 +192,14 @@ func (service *TaskService) DragAndDropTask(ctx context.Context, userId int64, t
 			errors.Is(err, ErrPreviousTaskNotFound):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 	return response, nil
 }
 
 func (service *TaskService) TrashTask(ctx context.Context, userId int64, taskId int64) (*transport.TrashTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("trashing task failed")
+	errorTraceMessage := "trashing task failed"
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) (*transport.TrashTaskResponse, error) {
 		task, err := service.taskStore.GetTaskByIdForUser(ctx, transaction, taskId, userId)
@@ -225,7 +226,7 @@ func (service *TaskService) TrashTask(ctx context.Context, userId int64, taskId 
 			errors.Is(err, ErrTaskAlreadyTrashed):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 
@@ -233,7 +234,7 @@ func (service *TaskService) TrashTask(ctx context.Context, userId int64, taskId 
 }
 
 func (service *TaskService) BatchTrashTasks(ctx context.Context, userId int64, taskIds []int64) ([]transport.BatchTrashTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("batch trashing tasks failed")
+	errorTraceMessage := "batch trashing tasks failed"
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) ([]transport.BatchTrashTaskResponse, error) {
 		tasks, err := service.taskStore.GetTasksByIdsForUser(ctx, transaction, taskIds, userId)
@@ -264,7 +265,7 @@ func (service *TaskService) BatchTrashTasks(ctx context.Context, userId int64, t
 			errors.Is(err, ErrTaskAlreadyTrashed):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 
@@ -272,7 +273,7 @@ func (service *TaskService) BatchTrashTasks(ctx context.Context, userId int64, t
 }
 
 func (service *TaskService) RestoreTask(ctx context.Context, userId int64, taskId int64) (*transport.RestoreTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("restoring task failed")
+	errorTraceMessage := "restoring task failed"
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) (*transport.RestoreTaskResponse, error) {
 		task, err := service.taskStore.GetTaskByIdForUser(ctx, transaction, taskId, userId)
@@ -308,7 +309,7 @@ func (service *TaskService) RestoreTask(ctx context.Context, userId int64, taskI
 			errors.Is(err, ErrTaskAlreadyRestored):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 
@@ -316,7 +317,7 @@ func (service *TaskService) RestoreTask(ctx context.Context, userId int64, taskI
 }
 
 func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, taskId int64) (*transport.ToggleTaskDoneResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("toggling task done failed")
+	errorTraceMessage := "toggling task done failed"
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) (*transport.ToggleTaskDoneResponse, error) {
 		task, err := service.taskStore.GetTaskByIdForUser(ctx, transaction, taskId, userId)
@@ -356,7 +357,7 @@ func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, ta
 		case errors.Is(err, stores.ErrTaskNotFound):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 
@@ -364,7 +365,7 @@ func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, ta
 }
 
 func (service *TaskService) BatchCompleteTasks(ctx context.Context, userId int64, taskIds []int64) ([]transport.BatchCompleteTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("batch completing tasks failed")
+	errorTraceMessage := "batch completing tasks failed"
 	currentDate := shared.NewDate(time.Now())
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) ([]transport.BatchCompleteTaskResponse, error) {
@@ -397,7 +398,7 @@ func (service *TaskService) BatchCompleteTasks(ctx context.Context, userId int64
 			errors.Is(err, ErrTaskIsTrashed):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 
@@ -405,7 +406,7 @@ func (service *TaskService) BatchCompleteTasks(ctx context.Context, userId int64
 }
 
 func (service *TaskService) BatchOpenTasks(ctx context.Context, userId int64, taskIds []int64) ([]transport.BatchOpenTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("batch opening tasks failed")
+	errorTraceMessage := "batch opening tasks failed"
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) ([]transport.BatchOpenTaskResponse, error) {
 		tasks, err := service.taskStore.GetTasksByIdsForUser(ctx, transaction, taskIds, userId)
@@ -437,7 +438,7 @@ func (service *TaskService) BatchOpenTasks(ctx context.Context, userId int64, ta
 			errors.Is(err, ErrTaskIsTrashed):
 			return nil, err
 		default:
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	}
 

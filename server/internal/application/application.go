@@ -1,6 +1,7 @@
 package application
 
 import (
+	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
 	authHandlers "github.com/marlonnienaber/Factum/server/internal/features/authentication/handlers"
@@ -16,7 +17,9 @@ import (
 	"github.com/marlonnienaber/Factum/server/internal/shared"
 )
 
-func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ...InjectionOption) *gin.Engine {
+func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ...InjectionOption) (*gin.Engine, error) {
+	errorTraceMessage := "initializing application failed"
+
 	gin.EnableJsonDecoderDisallowUnknownFields()
 	shared.RegisterJsonPropertyNames()
 	shared.RegisterRankValidation()
@@ -47,7 +50,11 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 	taskService := tasksServices.NewTaskService(db, taskStore, categoryStore, rankService)
 
 	app := gin.Default()
-	app.Use(shared.NewSessionConfigurationMiddleware(env, db))
+	sessionMiddleware, err := shared.NewSessionConfigurationMiddleware(env, db)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+	app.Use(sessionMiddleware)
 	api := app.Group("/api")
 
 	api.POST(
@@ -157,5 +164,5 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 		shared.RequireAuth(tasksHandlers.NewGetTrashedTasksHandler(taskStore)),
 	)
 
-	return app
+	return app, nil
 }

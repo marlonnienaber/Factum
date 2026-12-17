@@ -1,9 +1,12 @@
 package injections
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/joho/godotenv"
 )
 
 type Environment struct {
@@ -16,13 +19,22 @@ type Environment struct {
 	SessionSecretKey     string
 }
 
-func LoadEnvironment() Environment {
+func LoadEnvironment() (Environment, error) {
+	errorTraceMessage := "loading environment failed"
+
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return Environment{}, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
 	serverPort := getStringEnvironmentVariable("SERVER_PORT", "3001")
 	clientPort := getStringEnvironmentVariable("CLIENT_PORT", "5173")
 	appUrl := getStringEnvironmentVariable("APP_URL", fmt.Sprintf("http://localhost:%s", clientPort))
 	databaseUrl := getStringEnvironmentVariable("DATABASE_URL", "postgres://username:password@localhost:5435/factum_database?sslmode=disable")
 	signUpEmailWhitelist := parseSignUpEmailWhitelist(getStringEnvironmentVariable("SIGN_UP_EMAIL_WHITELIST", ""))
-	sessionCookieSecure := getBooleanEnvironmentVariable("SESSION_COOKIE_SECURE", false)
+	sessionCookieSecure, err := getBooleanEnvironmentVariable("SESSION_COOKIE_SECURE", false)
+	if err != nil {
+		return Environment{}, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
 	sessionSecretKey := getStringEnvironmentVariable("SESSION_SECRET_KEY", "dev-session-secret-key")
 
 	return Environment{
@@ -33,7 +45,7 @@ func LoadEnvironment() Environment {
 		SignUpEmailWhitelist: signUpEmailWhitelist,
 		SessionCookieSecure:  sessionCookieSecure,
 		SessionSecretKey:     sessionSecretKey,
-	}
+	}, nil
 }
 
 func getStringEnvironmentVariable(key, fallback string) string {
@@ -43,13 +55,20 @@ func getStringEnvironmentVariable(key, fallback string) string {
 	return fallback
 }
 
-func getBooleanEnvironmentVariable(key string, fallback bool) bool {
+func getBooleanEnvironmentVariable(key string, fallback bool) (bool, error) {
 	value, exists := os.LookupEnv(key)
 	if !exists {
-		return fallback
+		return fallback, nil
 	}
 
-	return strings.EqualFold(value, "true")
+	switch {
+	case strings.EqualFold(value, "true"):
+		return true, nil
+	case strings.EqualFold(value, "false"):
+		return false, nil
+	default:
+		return false, fmt.Errorf("invalid value for %s: %q", key, value)
+	}
 }
 
 func parseSignUpEmailWhitelist(whitelistString string) []string {

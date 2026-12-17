@@ -17,12 +17,15 @@ type SystemUnderTest struct {
 func NewSystemUnderTest(env injections.Environment) SystemUnderTest {
 	emailService := NewTestingEmailService()
 	clock := NewTestingClock(time.Now())
-	app := application.NewApplication(
+	app, err := application.NewApplication(
 		env,
 		DB,
 		application.WithEmailService(emailService),
 		application.WithClock(clock),
 	)
+	if err != nil {
+		panic(err)
+	}
 
 	return SystemUnderTest{
 		App:          app,

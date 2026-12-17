@@ -4,11 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 	"github.com/marlonnienaber/Factum/server/internal/features/authentication/types/domain"
-	"github.com/marlonnienaber/Factum/server/internal/shared"
 )
 
 var (
@@ -27,7 +27,7 @@ func NewUserStore(db *sqlx.DB) *UserStore {
 }
 
 func (store *UserStore) InsertUser(ctx context.Context, transaction *sqlx.Tx, user *domain.User) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("inserting user failed")
+	errorTraceMessage := "inserting user failed"
 
 	err := transaction.GetContext(ctx, user, `
 		INSERT INTO users (email, password_hash)
@@ -42,13 +42,13 @@ func (store *UserStore) InsertUser(ctx context.Context, transaction *sqlx.Tx, us
 		if errors.As(err, &postgresError) && postgresError.Constraint == "users_email_unique" {
 			return ErrEmailAlreadyInUse
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	return nil
 }
 
 func (store *UserStore) GetUserByEmail(ctx context.Context, email string) (*domain.User, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving user by email failed")
+	errorTraceMessage := "retrieving user by email failed"
 
 	var user domain.User
 
@@ -57,32 +57,32 @@ func (store *UserStore) GetUserByEmail(ctx context.Context, email string) (*doma
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNoUserForGivenEmail
 		}
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &user, nil
 }
 
 func (store *UserStore) DoesUserExistForId(ctx context.Context, userId int64) (bool, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("checking user existence by id failed")
+	errorTraceMessage := "checking user existence by id failed"
 
 	var exists bool
 
 	err := store.db.GetContext(ctx, &exists, "SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)", userId)
 	if err != nil {
-		return false, wrapUnexpectedError(err)
+		return false, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return exists, nil
 }
 
 func (store *UserStore) DoesUserExistForEmail(ctx context.Context, transaction *sqlx.Tx, email string) (bool, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("checking user existence by email failed")
+	errorTraceMessage := "checking user existence by email failed"
 
 	var exists bool
 	err := transaction.GetContext(ctx, &exists, "SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)", email)
 	if err != nil {
-		return false, wrapUnexpectedError(err)
+		return false, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return exists, nil

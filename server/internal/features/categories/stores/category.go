@@ -3,11 +3,11 @@ package stores
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 	"github.com/marlonnienaber/Factum/server/internal/features/categories/types/transport"
-	"github.com/marlonnienaber/Factum/server/internal/shared"
 )
 
 var (
@@ -28,7 +28,7 @@ func NewCategoryStore(db *sqlx.DB) *CategoryStore {
 }
 
 func (store *CategoryStore) GetCategories(ctx context.Context, userId int64) ([]transport.CategoryResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving categories failed")
+	errorTraceMessage := "retrieving categories failed"
 
 	categories := make([]transport.CategoryResponse, 0)
 	err := store.db.SelectContext(ctx, &categories, `
@@ -40,7 +40,7 @@ func (store *CategoryStore) GetCategories(ctx context.Context, userId int64) ([]
 		ORDER BY id ASC
 	`, userId)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return categories, nil
@@ -52,7 +52,7 @@ func (store *CategoryStore) DoesCategoryExistForUser(
 	id int64,
 	userId int64,
 ) (bool, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("checking category existence for user failed")
+	errorTraceMessage := "checking category existence for user failed"
 
 	var exists bool
 	err := transaction.GetContext(ctx, &exists, `
@@ -64,19 +64,19 @@ func (store *CategoryStore) DoesCategoryExistForUser(
 		)
 	`, id, userId)
 	if err != nil {
-		return false, wrapUnexpectedError(err)
+		return false, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return exists, nil
 }
 
 func (store *CategoryStore) CountCategoriesForUser(ctx context.Context, transaction *sqlx.Tx, userId int64) (int64, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("counting categories for user failed")
+	errorTraceMessage := "counting categories for user failed"
 
 	var categoryCount int64
 	err := transaction.GetContext(ctx, &categoryCount, "SELECT COUNT(*) FROM categories WHERE user_id = $1", userId)
 	if err != nil {
-		return 0, wrapUnexpectedError(err)
+		return 0, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return categoryCount, nil
@@ -89,7 +89,7 @@ func (store *CategoryStore) InsertCategory(
 	title string,
 	color string,
 ) (*transport.CreateCategoryResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("inserting category failed")
+	errorTraceMessage := "inserting category failed"
 
 	var category transport.CreateCategoryResponse
 	err := transaction.GetContext(ctx, &category, `
@@ -107,14 +107,14 @@ func (store *CategoryStore) InsertCategory(
 				return nil, ErrCategoryColorAlreadyInUse
 			}
 		}
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &category, nil
 }
 
 func (store *CategoryStore) DeleteCategory(ctx context.Context, id int64, userId int64) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("deleting category failed")
+	errorTraceMessage := "deleting category failed"
 
 	result, err := store.db.ExecContext(ctx, "DELETE FROM categories WHERE id = $1 AND user_id = $2", id, userId)
 	if err != nil {
@@ -122,12 +122,12 @@ func (store *CategoryStore) DeleteCategory(ctx context.Context, id int64, userId
 		if errors.As(err, &postgresError) && postgresError.Constraint == "tasks_category_id_foreign_key" {
 			return ErrCategoryStillReferenced
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
 		return ErrCategoryNotFound

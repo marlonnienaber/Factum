@@ -327,7 +327,7 @@ func TestAuthenticationSignUpEmailNoLongerWhitelisted(t *testing.T) {
 	token := verificationLink.Query().Get("token")
 	require.NotEmpty(t, token, "verification link did not contain a token")
 
-	app := application.NewApplication(
+	app, err := application.NewApplication(
 		injections.Environment{
 			SignUpEmailWhitelist: []string{support.TestUser2Email},
 			SessionSecretKey:     "test-session-secret-key",
@@ -336,6 +336,7 @@ func TestAuthenticationSignUpEmailNoLongerWhitelisted(t *testing.T) {
 		application.WithEmailService(sut.EmailService),
 		application.WithClock(sut.Clock),
 	)
+	require.NoError(t, err, "initializing application failed")
 
 	payload, err := json.Marshal(transport.SignUpRequest{
 		Token:    token,

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/marlonnienaber/Factum/server/internal/features/categories/stores"
@@ -31,7 +32,7 @@ func (service *CategoryService) CreateCategory(
 	userId int64,
 	request transport.CreateCategoryRequest,
 ) (*transport.CreateCategoryResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("creating category failed")
+	errorTraceMessage := "creating category failed"
 
 	category, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) (*transport.CreateCategoryResponse, error) {
 		categoryCount, err := service.categoryStore.CountCategoriesForUser(ctx, transaction, userId)
@@ -50,7 +51,7 @@ func (service *CategoryService) CreateCategory(
 			errors.Is(err, stores.ErrCategoryColorAlreadyInUse) {
 			return nil, err
 		}
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return category, nil

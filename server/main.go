@@ -4,26 +4,33 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/joho/godotenv"
 	"github.com/marlonnienaber/Factum/server/internal/application"
 	"github.com/marlonnienaber/Factum/server/internal/injections"
 )
 
 func main() {
-	if err := godotenv.Load(); err != nil {
-		slog.Info("No .env file found, falling back to development environment.")
+	errorTraceMessage := "running server failed"
+
+	env, err := injections.LoadEnvironment()
+	if err != nil {
+		slog.Error(errorTraceMessage, "error", err)
+		os.Exit(1)
 	}
 
-	env := injections.LoadEnvironment()
+	db, err := injections.NewDatabase(env.DatabaseUrl)
+	if err != nil {
+		slog.Error(errorTraceMessage, "error", err)
+		os.Exit(1)
+	}
 
-	db := injections.NewDatabase(env.DatabaseUrl)
-
-	app := application.NewApplication(env, db)
-
-	defer db.Close()
+	app, err := application.NewApplication(env, db)
+	if err != nil {
+		slog.Error(errorTraceMessage, "error", err)
+		os.Exit(1)
+	}
 
 	if err := app.Run(":" + env.ServerPort); err != nil {
-		slog.Error("Failed to run server.", "error", err)
+		slog.Error(errorTraceMessage, "error", err)
 		os.Exit(1)
 	}
 }

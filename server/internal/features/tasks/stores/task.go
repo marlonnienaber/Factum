@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -38,7 +39,7 @@ func NewTaskStore(db *sqlx.DB) *TaskStore {
 }
 
 func (store *TaskStore) DoTrashedTasksExist(ctx context.Context, userId int64) (bool, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("checking whether trashed tasks exist failed")
+	errorTraceMessage := "checking whether trashed tasks exist failed"
 
 	var trashedTasksExist bool
 	err := store.db.GetContext(ctx, &trashedTasksExist, `
@@ -50,14 +51,14 @@ func (store *TaskStore) DoTrashedTasksExist(ctx context.Context, userId int64) (
 		)
 	`, userId)
 	if err != nil {
-		return false, wrapUnexpectedError(err)
+		return false, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return trashedTasksExist, nil
 }
 
 func (store *TaskStore) GetTodayProgress(ctx context.Context, userId int64, today shared.Date) (*transport.GetTodayProgressResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving today's task progress failed")
+	errorTraceMessage := "retrieving today's task progress failed"
 
 	var response transport.GetTodayProgressResponse
 	err := store.db.GetContext(ctx, &response, `
@@ -69,14 +70,14 @@ func (store *TaskStore) GetTodayProgress(ctx context.Context, userId int64, toda
 		  AND trashed = FALSE
 	`, userId, today)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &response, nil
 }
 
 func (store *TaskStore) DeleteTrashedTasks(ctx context.Context, userId int64) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("deleting trashed tasks failed")
+	errorTraceMessage := "deleting trashed tasks failed"
 
 	result, err := store.db.ExecContext(ctx, `
 		DELETE FROM tasks
@@ -84,11 +85,11 @@ func (store *TaskStore) DeleteTrashedTasks(ctx context.Context, userId int64) er
 		  AND trashed = TRUE
 	`, userId)
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
 		return ErrNoTrashedTasks
@@ -98,7 +99,7 @@ func (store *TaskStore) DeleteTrashedTasks(ctx context.Context, userId int64) er
 }
 
 func (store *TaskStore) GetTaskByIdForUser(ctx context.Context, transaction *sqlx.Tx, id int64, userId int64) (*domain.Task, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving task by id and user id failed")
+	errorTraceMessage := "retrieving task by id and user id failed"
 
 	var task domain.Task
 	err := transaction.GetContext(ctx, &task, `
@@ -119,14 +120,14 @@ func (store *TaskStore) GetTaskByIdForUser(ctx context.Context, transaction *sql
 		return nil, ErrTaskNotFound
 	}
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &task, nil
 }
 
 func (store *TaskStore) GetTasksByIdsForUser(ctx context.Context, transaction *sqlx.Tx, ids []int64, userId int64) ([]*domain.Task, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving tasks by ids and user id failed")
+	errorTraceMessage := "retrieving tasks by ids and user id failed"
 
 	tasks := make([]*domain.Task, 0, len(ids))
 	err := transaction.SelectContext(ctx, &tasks, `
@@ -144,7 +145,7 @@ func (store *TaskStore) GetTasksByIdsForUser(ctx context.Context, transaction *s
 		  AND user_id = $2
 	`, pq.Array(ids), userId)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if len(tasks) != len(ids) {
 		return nil, ErrTaskNotFound
@@ -160,7 +161,7 @@ func (store *TaskStore) GetLowestUntrashedTaskRanksByDate(
 	dates []shared.Date,
 	done bool,
 ) (map[shared.Date]*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest untrashed task ranks by date failed")
+	errorTraceMessage := "retrieving lowest untrashed task ranks by date failed"
 
 	if len(dates) == 0 {
 		return map[shared.Date]*string{}, nil
@@ -178,7 +179,7 @@ func (store *TaskStore) GetLowestUntrashedTaskRanksByDate(
 		GROUP BY date
 	`, userId, pq.Array(dates), done)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	lowestRanksByDate := make(map[shared.Date]*string, len(dateAndRankPairs))
@@ -200,7 +201,7 @@ func (store *TaskStore) BatchUpdateDoneForUntrashedTasks(
 		return nil
 	}
 
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating untrashed tasks done state failed")
+	errorTraceMessage := "updating untrashed tasks done state failed"
 
 	ids := make([]int64, 0, len(tasks))
 	dates := make([]shared.Date, 0, len(tasks))
@@ -230,12 +231,12 @@ func (store *TaskStore) BatchUpdateDoneForUntrashedTasks(
 		if errors.As(err, &postgresError) && postgresError.Constraint == "tasks_untrashed_user_id_done_date_rank_unique" {
 			return ErrTaskRankAlreadyExists
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected != int64(len(tasks)) {
 		return ErrTaskNotFound
@@ -244,7 +245,7 @@ func (store *TaskStore) BatchUpdateDoneForUntrashedTasks(
 }
 
 func (store *TaskStore) UpdateTaskForDragAndDrop(ctx context.Context, transaction *sqlx.Tx, task *domain.Task) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating task for drag and drop failed")
+	errorTraceMessage := "updating task for drag and drop failed"
 
 	result, err := transaction.ExecContext(ctx, `
 		UPDATE tasks
@@ -262,12 +263,12 @@ func (store *TaskStore) UpdateTaskForDragAndDrop(ctx context.Context, transactio
 				postgresError.Constraint == "tasks_trashed_user_id_rank_unique") {
 			return ErrTaskRankAlreadyExists
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
 		return ErrTaskNotFound
@@ -286,7 +287,7 @@ func (store *TaskStore) GetSuccessorTaskRankForDragAndDrop(
 	targetTrashed bool,
 	previousTaskRank string,
 ) (string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving next task rank failed")
+	errorTraceMessage := "retrieving next task rank failed"
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -306,13 +307,13 @@ func (store *TaskStore) GetSuccessorTaskRankForDragAndDrop(
 		return "", nil
 	}
 	if err != nil {
-		return "", wrapUnexpectedError(err)
+		return "", fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	return rank, nil
 }
 
 func (store *TaskStore) TrashTask(ctx context.Context, transaction *sqlx.Tx, userId int64, taskId int64, rank string) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating task trash state failed")
+	errorTraceMessage := "updating task trash state failed"
 
 	result, err := transaction.ExecContext(ctx, `
 		UPDATE tasks
@@ -327,12 +328,12 @@ func (store *TaskStore) TrashTask(ctx context.Context, transaction *sqlx.Tx, use
 		if errors.As(err, &postgresError) && postgresError.Constraint == "tasks_trashed_user_id_rank_unique" {
 			return ErrTaskRankAlreadyExists
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
 		return ErrTaskNotFound
@@ -342,7 +343,7 @@ func (store *TaskStore) TrashTask(ctx context.Context, transaction *sqlx.Tx, use
 }
 
 func (store *TaskStore) RestoreTask(ctx context.Context, transaction *sqlx.Tx, userId int64, taskId int64, rank string) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating task restored state failed")
+	errorTraceMessage := "updating task restored state failed"
 
 	result, err := transaction.ExecContext(ctx, `
 		UPDATE tasks
@@ -357,12 +358,12 @@ func (store *TaskStore) RestoreTask(ctx context.Context, transaction *sqlx.Tx, u
 		if errors.As(err, &postgresError) && postgresError.Constraint == "tasks_untrashed_user_id_done_date_rank_unique" {
 			return ErrTaskRankAlreadyExists
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
 		return ErrTaskNotFound
@@ -378,7 +379,7 @@ func (store *TaskStore) TrashTasks(
 	taskIds []int64,
 	ranks []string,
 ) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating tasks trash state failed")
+	errorTraceMessage := "updating tasks trash state failed"
 
 	result, err := transaction.ExecContext(ctx, `
 		UPDATE tasks
@@ -397,12 +398,12 @@ func (store *TaskStore) TrashTasks(
 		if errors.As(err, &postgresError) && postgresError.Constraint == "tasks_trashed_user_id_rank_unique" {
 			return ErrTaskRankAlreadyExists
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected != int64(len(taskIds)) {
 		return ErrTaskNotFound
@@ -412,7 +413,7 @@ func (store *TaskStore) TrashTasks(
 }
 
 func (store *TaskStore) GetLowestTrashedTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64) (*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest trashed task rank failed")
+	errorTraceMessage := "retrieving lowest trashed task rank failed"
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -427,14 +428,14 @@ func (store *TaskStore) GetLowestTrashedTaskRank(ctx context.Context, transactio
 		return nil, nil
 	}
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &rank, nil
 }
 
 func (store *TaskStore) UpdateTaskDoneState(ctx context.Context, transaction *sqlx.Tx, task *domain.Task) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating task done state failed")
+	errorTraceMessage := "updating task done state failed"
 
 	result, err := transaction.ExecContext(ctx, `
 		UPDATE tasks
@@ -449,12 +450,12 @@ func (store *TaskStore) UpdateTaskDoneState(ctx context.Context, transaction *sq
 		if errors.As(err, &postgresError) && postgresError.Constraint == "tasks_untrashed_user_id_done_date_rank_unique" {
 			return ErrTaskRankAlreadyExists
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
 		return ErrTaskNotFound
@@ -464,7 +465,7 @@ func (store *TaskStore) UpdateTaskDoneState(ctx context.Context, transaction *sq
 }
 
 func (store *TaskStore) UpdateTask(ctx context.Context, transaction *sqlx.Tx, task *domain.Task) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("updating task failed")
+	errorTraceMessage := "updating task failed"
 
 	result, err := transaction.ExecContext(ctx, `
 		UPDATE tasks
@@ -496,12 +497,12 @@ func (store *TaskStore) UpdateTask(ctx context.Context, transaction *sqlx.Tx, ta
 				return ErrTaskRankAlreadyExists
 			}
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
 		return ErrTaskNotFound
@@ -511,7 +512,7 @@ func (store *TaskStore) UpdateTask(ctx context.Context, transaction *sqlx.Tx, ta
 }
 
 func (store *TaskStore) GetLowestUndatedUntrashedOpenTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64) (*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest undated untrashed undone task rank failed")
+	errorTraceMessage := "retrieving lowest undated untrashed undone task rank failed"
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -528,14 +529,14 @@ func (store *TaskStore) GetLowestUndatedUntrashedOpenTaskRank(ctx context.Contex
 		return nil, nil
 	}
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &rank, nil
 }
 
 func (store *TaskStore) GetLowestDatedUntrashedOpenTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest dated untrashed open task rank failed")
+	errorTraceMessage := "retrieving lowest dated untrashed open task rank failed"
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -552,14 +553,14 @@ func (store *TaskStore) GetLowestDatedUntrashedOpenTaskRank(ctx context.Context,
 		return nil, nil
 	}
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &rank, nil
 }
 
 func (store *TaskStore) GetLowestDatedUntrashedDoneTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (*string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving lowest dated untrashed done task rank failed")
+	errorTraceMessage := "retrieving lowest dated untrashed done task rank failed"
 
 	var rank string
 	err := transaction.GetContext(ctx, &rank, `
@@ -576,18 +577,18 @@ func (store *TaskStore) GetLowestDatedUntrashedDoneTaskRank(ctx context.Context,
 		return nil, nil
 	}
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &rank, nil
 }
 
 func (store *TaskStore) CountTasksForUser(ctx context.Context, transaction *sqlx.Tx, userId int64) (int64, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("counting tasks for user failed")
+	errorTraceMessage := "counting tasks for user failed"
 
 	var taskCount int64
 	if err := transaction.GetContext(ctx, &taskCount, "SELECT COUNT(*) FROM tasks WHERE user_id = $1", userId); err != nil {
-		return 0, wrapUnexpectedError(err)
+		return 0, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return taskCount, nil
@@ -600,7 +601,7 @@ func (store *TaskStore) InsertTask(
 	request transport.CreateTaskRequest,
 	rank string,
 ) (*transport.CreateTaskResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("inserting task failed")
+	errorTraceMessage := "inserting task failed"
 
 	var task transport.CreateTaskResponse
 	err := transaction.GetContext(ctx, &task, `
@@ -621,14 +622,14 @@ func (store *TaskStore) InsertTask(
 		if errors.As(err, &postgresError) && postgresError.Constraint == "tasks_category_id_foreign_key" {
 			return nil, ErrCategoryNotFound
 		}
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return &task, nil
 }
 
 func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, userId int64, rank *string) (*transport.GetUndatedTasksResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving undated untrashed undone tasks failed")
+	errorTraceMessage := "retrieving undated untrashed undone tasks failed"
 
 	tasks := make([]transport.UndatedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -647,7 +648,7 @@ func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, user
 		LIMIT $3
 	`, userId, rank, tasksBatchSize+1)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	hasMore := len(tasks) > tasksBatchSize
@@ -665,7 +666,7 @@ func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 	today shared.Date,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving dated untrashed open today tasks failed")
+	errorTraceMessage := "retrieving dated untrashed open today tasks failed"
 
 	tasks := make([]transport.DatedUntrashedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -686,7 +687,7 @@ func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 		LIMIT $5
 	`, userId, pq.Array(categoryIds), today, rank, tasksBatchSize+1)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	hasMore := len(tasks) > tasksBatchSize
@@ -704,7 +705,7 @@ func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 	today shared.Date,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving dated untrashed done today tasks failed")
+	errorTraceMessage := "retrieving dated untrashed done today tasks failed"
 
 	tasks := make([]transport.DatedUntrashedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -725,7 +726,7 @@ func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 		LIMIT $5
 	`, userId, pq.Array(categoryIds), today, rank, tasksBatchSize+1)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	hasMore := len(tasks) > tasksBatchSize
@@ -743,7 +744,7 @@ func (store *TaskStore) GetDatedUntrashedOpenNonTodayTasks(
 	date *time.Time,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving dated untrashed open non-today tasks failed")
+	errorTraceMessage := "retrieving dated untrashed open non-today tasks failed"
 
 	tasks := make([]transport.DatedUntrashedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -774,7 +775,7 @@ func (store *TaskStore) GetDatedUntrashedOpenNonTodayTasks(
 		LIMIT $5
 	`, userId, today, date, rank, tasksBatchSize+1)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	hasMore := len(tasks) > tasksBatchSize
@@ -794,7 +795,7 @@ func (store *TaskStore) GetDatedUntrashedDoneTasks(
 	cursorDate *time.Time,
 	cursorRank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving dated untrashed done tasks failed")
+	errorTraceMessage := "retrieving dated untrashed done tasks failed"
 
 	tasks := make([]transport.DatedUntrashedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -824,7 +825,7 @@ func (store *TaskStore) GetDatedUntrashedDoneTasks(
 		LIMIT $7
 	`, userId, pq.Array(categoryIds), startDate, endDate, cursorDate, cursorRank, tasksBatchSize+1)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	hasMore := len(tasks) > tasksBatchSize
@@ -843,7 +844,7 @@ func (store *TaskStore) GetTrashedTasks(
 	endDate *time.Time,
 	rank *string,
 ) (*transport.GetTrashedTasksResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("retrieving trashed tasks failed")
+	errorTraceMessage := "retrieving trashed tasks failed"
 
 	tasks := make([]transport.TrashedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -865,7 +866,7 @@ func (store *TaskStore) GetTrashedTasks(
 		LIMIT $6
 	`, userId, pq.Array(categoryIds), startDate, endDate, rank, tasksBatchSize+1)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	hasMore := len(tasks) > tasksBatchSize

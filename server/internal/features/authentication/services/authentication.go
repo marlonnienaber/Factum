@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -65,7 +66,7 @@ func (service *AuthenticationService) VerifyEmail(
 	ctx context.Context,
 	request transport.VerifyEmailRequest,
 ) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("verifying email failed")
+	errorTraceMessage := "verifying email failed"
 	email := normalizeEmail(request.Email)
 
 	if service.isEmailNotWhitelisted(email) {
@@ -107,14 +108,14 @@ func (service *AuthenticationService) VerifyEmail(
 		return service.emailService.CreateSendEmailVerificationLinkJob(transaction, email, emailVerificationLink)
 	})
 	if err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return nil
 }
 
 func (service *AuthenticationService) SignUp(ctx context.Context, request transport.SignUpRequest) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("sign up failed")
+	errorTraceMessage := "sign up failed"
 	tokenHash := sha256.Sum256([]byte(request.Token))
 
 	err := shared.ExecuteAsSerializableTransactionWithoutResult(ctx, service.db, func(transaction *sqlx.Tx) error {
@@ -160,14 +161,14 @@ func (service *AuthenticationService) SignUp(ctx context.Context, request transp
 		if errors.Is(err, ErrSignUpNotAvailable) {
 			return err
 		}
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return nil
 }
 
 func (service *AuthenticationService) SignIn(ctx context.Context, request transport.SignInRequest, session sessions.Session) (*transport.AuthenticationResponse, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("sign in failed")
+	errorTraceMessage := "sign in failed"
 	email := normalizeEmail(request.Email)
 
 	var user *domain.User
@@ -177,7 +178,7 @@ func (service *AuthenticationService) SignIn(ctx context.Context, request transp
 	user, err := service.userStore.GetUserByEmail(ctx, email)
 	if err != nil {
 		if !errors.Is(err, stores.ErrNoUserForGivenEmail) {
-			return nil, wrapUnexpectedError(err)
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
 	} else {
 		hashToTest = user.PasswordHash
@@ -185,7 +186,7 @@ func (service *AuthenticationService) SignIn(ctx context.Context, request transp
 
 	match, err := argon2id.ComparePasswordAndHash(request.Password, hashToTest)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	if user == nil || !match {
@@ -194,7 +195,7 @@ func (service *AuthenticationService) SignIn(ctx context.Context, request transp
 
 	err = service.createSession(user.Id, session)
 	if err != nil {
-		return nil, wrapUnexpectedError(err)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	authenticationResponse := user.ToAuthenticationResponse()
@@ -202,7 +203,7 @@ func (service *AuthenticationService) SignIn(ctx context.Context, request transp
 }
 
 func (service *AuthenticationService) DeleteSession(session sessions.Session) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("session deletion failed")
+	errorTraceMessage := "session deletion failed"
 
 	session.Clear()
 	session.Options(sessions.Options{
@@ -210,18 +211,18 @@ func (service *AuthenticationService) DeleteSession(session sessions.Session) er
 		MaxAge: -1,
 	})
 	if err := session.Save(); err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return nil
 }
 
 func (service *AuthenticationService) createSession(userId int64, session sessions.Session) error {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("session creation failed")
+	errorTraceMessage := "session creation failed"
 
 	session.Set("userId", userId)
 	if err := session.Save(); err != nil {
-		return wrapUnexpectedError(err)
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return nil
@@ -241,11 +242,11 @@ func normalizeEmail(email string) string {
 }
 
 func generateEmailVerificationToken() (string, error) {
-	wrapUnexpectedError := shared.GetWrapUnexpectedErrorHelper("generating email verification token failed")
+	errorTraceMessage := "generating email verification token failed"
 
 	plaintextTokenBytes := make([]byte, emailVerificationTokenByteCount)
 	if _, err := rand.Read(plaintextTokenBytes); err != nil {
-		return "", wrapUnexpectedError(err)
+		return "", fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	return hex.EncodeToString(plaintextTokenBytes), nil

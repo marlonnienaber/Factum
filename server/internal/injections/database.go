@@ -1,18 +1,17 @@
 package injections
 
 import (
-	"log/slog"
-	"os"
-
+	"fmt"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
 )
 
-func NewDatabase(databaseURL string) *sqlx.DB {
+func NewDatabase(databaseURL string) (*sqlx.DB, error) {
+	errorTraceMessage := "connecting to database failed"
+
 	db, err := sqlx.Connect("postgres", databaseURL)
 	if err != nil {
-		slog.Error("Failed to connect to database.", "error", err)
-		os.Exit(1)
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
-	return db
+	return db, nil
 }
