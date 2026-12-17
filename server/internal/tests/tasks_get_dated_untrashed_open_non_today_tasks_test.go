@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 
@@ -220,23 +221,23 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksHasMore(t *testing.T) {
 	const taskBatchSize = 50
 	today := shared.NewDate(time.Now())
 	nonToday := shared.NewDate(today.AddDate(0, 0, -1))
-	expectedTasks := make([]tasksTransport.DatedUntrashedTaskResponse, 0, taskBatchSize)
+	expectedTasks := make([]tasksTransport.DatedUntrashedTaskResponse, 0, taskBatchSize+1)
 	for index := range taskBatchSize + 1 {
 		title := fmt.Sprintf("Task %d", index+1)
 		createTaskResp := support.MakeCreateTaskRequest(t, app, title, nil, &nonToday, category.Id, cookies...)
 		require.Equal(t, http.StatusCreated, createTaskResp.Code)
 		var task tasksTransport.CreateTaskResponse
 		require.NoError(t, json.NewDecoder(createTaskResp.Body).Decode(&task), "failed to decode task response")
-		if index < taskBatchSize {
-			expectedTasks = append(expectedTasks, tasksTransport.DatedUntrashedTaskResponse{
-				Id:         task.Id,
-				CategoryId: category.Id,
-				Title:      title,
-				Date:       nonToday,
-				Rank:       task.Rank,
-			})
-		}
+		expectedTasks = append(expectedTasks, tasksTransport.DatedUntrashedTaskResponse{
+			Id:         task.Id,
+			CategoryId: category.Id,
+			Title:      title,
+			Date:       nonToday,
+			Rank:       task.Rank,
+		})
 	}
+	slices.Reverse(expectedTasks)
+	expectedTasks = expectedTasks[:taskBatchSize]
 
 	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open-non-today", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)

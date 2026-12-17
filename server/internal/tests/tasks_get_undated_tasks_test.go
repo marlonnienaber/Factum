@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
 
 	categoriesTransport "github.com/marlonnienaber/Factum/server/internal/features/categories/types/transport"
@@ -119,22 +120,22 @@ func TestTasksGetUndatedTasksHasMore(t *testing.T) {
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
 	const taskBatchSize = 50
-	expectedTasks := make([]tasksTransport.UndatedTaskResponse, 0, taskBatchSize)
+	expectedTasks := make([]tasksTransport.UndatedTaskResponse, 0, taskBatchSize+1)
 	for index := range taskBatchSize + 1 {
 		title := fmt.Sprintf("Task %d", index+1)
 		createTaskResp := support.MakeCreateTaskRequest(t, app, title, nil, nil, category.Id, cookies...)
 		require.Equal(t, http.StatusCreated, createTaskResp.Code)
 		var task tasksTransport.CreateTaskResponse
 		require.NoError(t, json.NewDecoder(createTaskResp.Body).Decode(&task), "failed to decode task response")
-		if index < taskBatchSize {
-			expectedTasks = append(expectedTasks, tasksTransport.UndatedTaskResponse{
-				Id:         task.Id,
-				CategoryId: category.Id,
-				Title:      title,
-				Rank:       task.Rank,
-			})
-		}
+		expectedTasks = append(expectedTasks, tasksTransport.UndatedTaskResponse{
+			Id:         task.Id,
+			CategoryId: category.Id,
+			Title:      title,
+			Rank:       task.Rank,
+		})
 	}
+	slices.Reverse(expectedTasks)
+	expectedTasks = expectedTasks[:taskBatchSize]
 
 	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
