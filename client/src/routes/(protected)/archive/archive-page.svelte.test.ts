@@ -166,6 +166,43 @@ describe('archive page tests', () => {
 		});
 
 		describe('task operations', () => {
+			it('successfully opens a trashed task without a new rank', async () => {
+				const task = testData.trashedPartition.datedDoneTask;
+				if (task.date === undefined) throw new Error('Expected the trashed task to have a date.');
+				const response = getResponse({ date: task.date.toString() });
+				fetchMock.mockResolvedValue(response);
+
+				const page = render(Page);
+				const completeTaskButton = page.getByRole('checkbox', { name: `Mark "${task.title}" as completed` });
+				await userEvent.click(completeTaskButton);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				const requestUrl = `/api/tasks/${task.id}/toggle-done`;
+				expectRequestUrl(fetchMock, requestUrl);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				expect(trashedTaskStore.trashedTasks).toContainEqual({ ...task, done: false });
+			});
+
+			it('successfully completes an undated trashed task without a new rank', async () => {
+				const task = testData.trashedPartition.undatedOpenTask;
+				const response = getResponse({ date: todayDate.toString() });
+				fetchMock.mockResolvedValue(response);
+
+				const page = render(Page);
+				const completeTaskButton = page.getByRole('checkbox', { name: `Mark "${task.title}" as completed` });
+				await userEvent.click(completeTaskButton);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				const requestUrl = `/api/tasks/${task.id}/toggle-done`;
+				expectRequestUrl(fetchMock, requestUrl);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				expect(trashedTaskStore.trashedTasks).toContainEqual({ ...task, date: todayDate, done: true });
+			});
+
 			it('clones a done task', async () => {
 				const task = testData.pastCompletedPartition.firstTask;
 				const clonedTaskId = 12;

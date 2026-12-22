@@ -159,7 +159,6 @@ func (store *TaskStore) GetLowestUntrashedTaskRanksByDate(
 	transaction *sqlx.Tx,
 	userId int64,
 	dates []shared.Date,
-	done bool,
 ) (map[shared.Date]*string, error) {
 	errorTraceMessage := "retrieving lowest untrashed task ranks by date failed"
 
@@ -174,10 +173,10 @@ func (store *TaskStore) GetLowestUntrashedTaskRanksByDate(
 		FROM tasks
 		WHERE user_id = $1
 		  AND date = ANY($2::DATE[])
-		  AND done = $3
+		  AND done = FALSE
 		  AND trashed = FALSE
 		GROUP BY date
-	`, userId, pq.Array(dates), done)
+	`, userId, pq.Array(dates))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
@@ -188,6 +187,41 @@ func (store *TaskStore) GetLowestUntrashedTaskRanksByDate(
 		lowestRanksByDate[pair.Date] = &pair.Rank
 	}
 	return lowestRanksByDate, nil
+}
+
+func (store *TaskStore) GetHighestUntrashedTaskRanksByDate(
+	ctx context.Context,
+	transaction *sqlx.Tx,
+	userId int64,
+	dates []shared.Date,
+) (map[shared.Date]*string, error) {
+	errorTraceMessage := "retrieving highest untrashed task ranks by date failed"
+
+	if len(dates) == 0 {
+		return map[shared.Date]*string{}, nil
+	}
+
+	var dateAndRankPairs []dateAndRankPair
+	err := transaction.SelectContext(ctx, &dateAndRankPairs, `
+		SELECT date,
+		       MAX(rank) AS rank
+		FROM tasks
+		WHERE user_id = $1
+		  AND date = ANY($2::DATE[])
+		  AND done = TRUE
+		  AND trashed = FALSE
+		GROUP BY date
+	`, userId, pq.Array(dates))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	highestRanksByDate := make(map[shared.Date]*string, len(dateAndRankPairs))
+	for index := range dateAndRankPairs {
+		pair := &dateAndRankPairs[index]
+		highestRanksByDate[pair.Date] = &pair.Rank
+	}
+	return highestRanksByDate, nil
 }
 
 func (store *TaskStore) BatchUpdateDoneForUntrashedTasks(
@@ -571,6 +605,30 @@ func (store *TaskStore) GetLowestDatedUntrashedDoneTaskRank(ctx context.Context,
 		  AND trashed = FALSE
 		  AND done = TRUE
 		ORDER BY rank ASC
+		LIMIT 1
+	`, userId, date)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	return &rank, nil
+}
+
+func (store *TaskStore) GetHighestDatedUntrashedDoneTaskRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (*string, error) {
+	errorTraceMessage := "retrieving highest dated untrashed done task rank failed"
+
+	var rank string
+	err := transaction.GetContext(ctx, &rank, `
+		SELECT rank
+		FROM tasks
+		WHERE user_id = $1
+		  AND date = $2
+		  AND trashed = FALSE
+		  AND done = TRUE
+		ORDER BY rank DESC
 		LIMIT 1
 	`, userId, date)
 	if errors.Is(err, sql.ErrNoRows) {

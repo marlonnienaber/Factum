@@ -338,7 +338,7 @@ func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, ta
 
 		var rank string
 		if task.Done {
-			rank, err = service.rankService.GetPrependDatedUntrashedDoneRank(ctx, transaction, userId, task.Date)
+			rank, err = service.rankService.GetAppendDatedUntrashedDoneRank(ctx, transaction, userId, task.Date)
 		} else {
 			rank, err = service.rankService.GetPrependDatedUntrashedOpenRank(ctx, transaction, userId, task.Date)
 		}
@@ -506,7 +506,7 @@ func (service *TaskService) assignRanksForBatchDoneUpdate(
 		countsByDate[date] = len(tasks)
 	}
 
-	ranksByDate, err := service.rankService.GetPrependBatchToggleDoneRanks(ctx, transaction, userId, countsByDate, targetDoneState)
+	ranksByDate, err := service.rankService.GetBatchToggleDoneRanks(ctx, transaction, userId, countsByDate, targetDoneState)
 	if err != nil {
 		return err
 	}

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -191,7 +190,7 @@ func TestTasksGetDatedUntrashedDoneTodayTasksFiltersByCategoryIds(t *testing.T) 
 	today := shared.NewDate(time.Now())
 	firstCategoryTasks := support.PrepareDoneDatedUntrashedTasks(t, app, firstCategory.Id, today, cookies...)
 	secondCategoryTasks := support.PrepareDoneDatedUntrashedTasks(t, app, secondCategory.Id, today, cookies...)
-	expectedTasks := append(secondCategoryTasks, firstCategoryTasks...)
+	expectedTasks := append(firstCategoryTasks, secondCategoryTasks...)
 	support.PrepareDoneDatedUntrashedTasks(t, app, thirdCategory.Id, today, cookies...)
 
 	resp := support.MakeJsonRequest(
@@ -228,7 +227,7 @@ func TestTasksGetDatedUntrashedDoneTodayTasksHasMore(t *testing.T) {
 
 	const taskBatchSize = 50
 	today := shared.NewDate(time.Now())
-	expectedTasks := make([]tasksTransport.DatedUntrashedTaskResponse, 0, taskBatchSize+1)
+	expectedTasks := make([]tasksTransport.DatedUntrashedTaskResponse, 0, taskBatchSize)
 	for index := range taskBatchSize + 1 {
 		title := fmt.Sprintf("Task %d", index+1)
 		createTaskResp := support.MakeCreateTaskRequest(t, app, title, nil, &today, category.Id, cookies...)
@@ -239,16 +238,16 @@ func TestTasksGetDatedUntrashedDoneTodayTasksHasMore(t *testing.T) {
 		require.Equal(t, http.StatusOK, toggleDoneResp.Code)
 		var toggledTask tasksTransport.ToggleTaskDoneResponse
 		require.NoError(t, json.NewDecoder(toggleDoneResp.Body).Decode(&toggledTask), "failed to decode toggle task response")
-		expectedTasks = append(expectedTasks, tasksTransport.DatedUntrashedTaskResponse{
-			Id:         task.Id,
-			CategoryId: category.Id,
-			Title:      title,
-			Date:       today,
-			Rank:       *toggledTask.Rank,
-		})
+		if index < taskBatchSize {
+			expectedTasks = append(expectedTasks, tasksTransport.DatedUntrashedTaskResponse{
+				Id:         task.Id,
+				CategoryId: category.Id,
+				Title:      title,
+				Date:       today,
+				Rank:       *toggledTask.Rank,
+			})
+		}
 	}
-	slices.Reverse(expectedTasks)
-	expectedTasks = expectedTasks[:taskBatchSize]
 
 	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-done-today", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
