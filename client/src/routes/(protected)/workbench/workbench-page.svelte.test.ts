@@ -98,7 +98,7 @@ describe('workbench page tests', () => {
 			it('successfully completes all open tasks', async () => {
 				const tasks = testData.openPartition.tasks;
 				const taskIds = tasks.map((task) => task.id);
-				const completedTaskRanks = generateNKeysBetween(undefined, testData.donePartition.firstTask.rank, tasks.length);
+				const completedTaskRanks = generateNKeysBetween(testData.donePartition.thirdTask.rank, undefined, tasks.length);
 				const completedTasks = tasks.map((task, index) => ({
 					id: task.id,
 					date: todayDate.toString(),
@@ -1002,7 +1002,7 @@ describe('workbench page tests', () => {
 
 			it('reacts correctly to completion by checkbox', async () => {
 				const task = testData.openPartition.firstTask;
-				const completedTaskRank = generateKeyBetween(undefined, testData.donePartition.firstTask.rank);
+				const completedTaskRank = generateKeyBetween(testData.donePartition.thirdTask.rank, undefined);
 				const response = getResponse({ date: task.date.toString(), rank: completedTaskRank });
 				fetchMock.mockResolvedValue(response);
 

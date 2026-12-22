@@ -263,11 +263,6 @@ async function toggleTaskDone(id: number): Promise<void> {
 	);
 	if (networkCall.status !== 'success') return;
 
-	if (networkCall.result.rank === undefined) {
-		toast.error('An unexpected error occurred. Your data might be inconsistent. Please reload the page to resolve the issue.');
-		return;
-	}
-
 	const previousState = getProgressRelevantTaskState(id);
 	const nextState = {
 		date: networkCall.result.date,
@@ -282,6 +277,11 @@ async function toggleTaskDone(id: number): Promise<void> {
 			date: networkCall.result.date,
 			done: !trashedTask.done
 		});
+		return;
+	}
+
+	if (networkCall.result.rank === undefined) {
+		toast.error('An unexpected error occurred. Your data might be inconsistent. Please reload the page to resolve the issue.');
 		return;
 	}
 

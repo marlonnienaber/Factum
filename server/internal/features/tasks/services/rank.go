@@ -69,6 +69,22 @@ func (service RankService) GetPrependDatedUntrashedDoneRank(ctx context.Context,
 	return rank, nil
 }
 
+func (service RankService) GetAppendDatedUntrashedDoneRank(ctx context.Context, transaction *sqlx.Tx, userId int64, date *shared.Date) (string, error) {
+	errorTraceMessage := "getting rank for appending to dated, untrashed done task partition failed"
+
+	highestRank, err := service.taskStore.GetHighestDatedUntrashedDoneTaskRank(ctx, transaction, userId, date)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	rank, err := calculateAppendRank(highestRank)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	return rank, nil
+}
+
 func (service RankService) GetPrependTrashedRank(ctx context.Context, transaction *sqlx.Tx, userId int64) (string, error) {
 	errorTraceMessage := "getting rank for prepending to trashed task partition failed"
 
@@ -100,28 +116,39 @@ func (service RankService) GetPrependTrashedRanks(ctx context.Context, transacti
 	return ranks, nil
 }
 
-func (service RankService) GetPrependBatchToggleDoneRanks(
+func (service RankService) GetBatchToggleDoneRanks(
 	ctx context.Context,
 	transaction *sqlx.Tx,
 	userId int64,
 	countsByDate map[shared.Date]int,
 	done bool,
 ) (map[shared.Date][]string, error) {
-	errorTraceMessage := "getting ranks for prepending to dated untrashed task partitions failed"
+	errorTraceMessage := "getting ranks for batch toggle done failed"
 
 	dates := make([]shared.Date, 0, len(countsByDate))
 	for date := range countsByDate {
 		dates = append(dates, date)
 	}
-	lowestRanksByDate, err := service.taskStore.GetLowestUntrashedTaskRanksByDate(ctx, transaction, userId, dates, done)
+	var boundaryRanksByDate map[shared.Date]*string
+	var err error
+	if done {
+		boundaryRanksByDate, err = service.taskStore.GetHighestUntrashedTaskRanksByDate(ctx, transaction, userId, dates)
+	} else {
+		boundaryRanksByDate, err = service.taskStore.GetLowestUntrashedTaskRanksByDate(ctx, transaction, userId, dates)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 
 	ranksByDate := make(map[shared.Date][]string, len(countsByDate))
 	for date, count := range countsByDate {
-		lowestRank := lowestRanksByDate[date]
-		ranks, err := calculatePrependRanks(lowestRank, count)
+		boundaryRank := boundaryRanksByDate[date]
+		var ranks []string
+		if done {
+			ranks, err = calculateAppendRanks(boundaryRank, count)
+		} else {
+			ranks, err = calculatePrependRanks(boundaryRank, count)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 		}
@@ -157,6 +184,42 @@ func (service RankService) GetDragAndDropRank(
 		return "", fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	rank, err := fracdex.KeyBetween(previousTaskRank, successorTaskRank)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	return rank, nil
+}
+
+func calculateAppendRanks(highestRank *string, count int) ([]string, error) {
+	errorTraceMessage := "calculating appending ranks failed"
+
+	lowerBoundary := ""
+	if highestRank != nil {
+		lowerBoundary = *highestRank
+	}
+
+	ranks := make([]string, count)
+	for index := range ranks {
+		rank, err := fracdex.KeyBetween(lowerBoundary, "")
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
+		}
+		ranks[index] = rank
+		lowerBoundary = rank
+	}
+	return ranks, nil
+}
+
+func calculateAppendRank(highestRank *string) (string, error) {
+	errorTraceMessage := "calculating appending rank failed"
+
+	lowerBoundary := ""
+	if highestRank != nil {
+		lowerBoundary = *highestRank
+	}
+
+	rank, err := fracdex.KeyBetween(lowerBoundary, "")
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}

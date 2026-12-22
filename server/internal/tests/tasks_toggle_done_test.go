@@ -63,8 +63,8 @@ func TestTasksToggleDoneForDatedOpenUntrashedTask(t *testing.T) {
 	destinationTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
 	sourceTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
 	task := sourceTasks[0]
-	firstDestinationTask := destinationTasks[0]
-	expectedRank, err := fracdex.KeyBetween("", firstDestinationTask.Rank)
+	lastDestinationTask := destinationTasks[len(destinationTasks)-1]
+	expectedRank, err := fracdex.KeyBetween(lastDestinationTask.Rank, "")
 	require.NoError(t, err, "generating expected rank failed")
 
 	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
@@ -118,8 +118,8 @@ func TestTasksToggleDoneForUndatedOpenUntrashedTask(t *testing.T) {
 	destinationTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, today, cookies...)
 	sourceTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
 	task := sourceTasks[0]
-	firstDestinationTask := destinationTasks[0]
-	expectedRank, err := fracdex.KeyBetween("", firstDestinationTask.Rank)
+	lastDestinationTask := destinationTasks[len(destinationTasks)-1]
+	expectedRank, err := fracdex.KeyBetween(lastDestinationTask.Rank, "")
 	require.NoError(t, err, "generating expected rank failed")
 
 	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)

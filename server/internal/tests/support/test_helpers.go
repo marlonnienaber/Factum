@@ -256,7 +256,6 @@ func PrepareDoneDatedUntrashedTasks(
 		tasks[index].Date = toggleResponse.Date
 		tasks[index].Rank = *toggleResponse.Rank
 	}
-	slices.Reverse(tasks)
 
 	return tasks
 }
