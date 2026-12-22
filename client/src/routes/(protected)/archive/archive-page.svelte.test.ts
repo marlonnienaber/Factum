@@ -477,9 +477,9 @@ describe('archive page tests', () => {
 		describe('filtering', () => {
 			it('applies category filter', async () => {
 				const completedTasks = [
-					testData.pastCompletedPartition.secondTask,
 					testData.futureCompletedPartition.firstTask,
-					testData.futureCompletedPartition.thirdTask
+					testData.futureCompletedPartition.thirdTask,
+					testData.pastCompletedPartition.secondTask
 				];
 				const trashedTasks = [testData.trashedPartition.datedOpenTask];
 				mockFilterResponses(completedTasks, trashedTasks);
@@ -1073,12 +1073,12 @@ describe('archive page tests', () => {
 					id: 13,
 					categoryId: workCategory.id,
 					title: 'Publish the meeting minutes',
-					date: testData.futureCompletedPartitionDate.toString(),
-					rank: generateKeyBetween(testData.futureCompletedPartition.thirdTask.rank, undefined)
+					date: testData.pastCompletedPartitionDate.toString(),
+					rank: generateKeyBetween(testData.pastCompletedPartition.thirdTask.rank, undefined)
 				};
 				const nextTask: DatedUntrashedDoneTaskResponse = {
 					...nextTaskResponse,
-					date: testData.futureCompletedPartitionDate,
+					date: testData.pastCompletedPartitionDate,
 					done: true
 				};
 				const existingTrashedTasks = [...trashedTaskStore.trashedTasks];
@@ -1094,8 +1094,8 @@ describe('archive page tests', () => {
 				expectRequestMethod(fetchMock, 'GET');
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, undefined);
-				expect(getRequestSearchParameter(fetchMock, 'cursorDate')).toBe(testData.futureCompletedPartitionDate.toString());
-				expect(getRequestSearchParameter(fetchMock, 'cursorRank')).toBe(testData.futureCompletedPartition.thirdTask.rank);
+				expect(getRequestSearchParameter(fetchMock, 'cursorDate')).toBe(testData.pastCompletedPartitionDate.toString());
+				expect(getRequestSearchParameter(fetchMock, 'cursorRank')).toBe(testData.pastCompletedPartition.thirdTask.rank);
 				expect(within(completedColumn).getByLabelText('Loading more items')).toBeInTheDocument();
 				expect(within(getTaskColumn(page, 'Trashed')).queryByLabelText('Loading more items')).not.toBeInTheDocument();
 
@@ -1103,7 +1103,7 @@ describe('archive page tests', () => {
 
 				await waitFor(() => expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual(nextTask));
 				expect(datedUntrashedDoneTaskStore.hasMore).toBe(false);
-				const taskList = page.getByLabelText(`Completed tasks dated ${testData.futureCompletedPartitionLabel}`);
+				const taskList = page.getByLabelText(`Completed tasks dated ${testData.pastCompletedPartitionLabel}`);
 				expectTaskToBePresent(taskList, nextTask.title, nextTask.description, workCategory.title);
 				expect(completedColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 				expect(trashedTaskStore.trashedTasks).toEqual(existingTrashedTasks);

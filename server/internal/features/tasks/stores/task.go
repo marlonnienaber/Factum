@@ -818,10 +818,10 @@ func (store *TaskStore) GetDatedUntrashedDoneTasks(
 		      OR (
 		          $5::DATE IS NOT NULL
 		          AND $6::TEXT IS NOT NULL
-		          AND (date, rank) > ($5, $6)
+		          AND (date < $5 OR (date = $5 AND rank > $6))
 		      )
 		  )
-		ORDER BY date ASC, rank ASC
+		ORDER BY date DESC, rank ASC
 		LIMIT $7
 	`, userId, pq.Array(categoryIds), startDate, endDate, cursorDate, cursorRank, tasksBatchSize+1)
 	if err != nil {

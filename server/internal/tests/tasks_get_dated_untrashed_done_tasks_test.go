@@ -295,7 +295,7 @@ func TestTasksGetDatedUntrashedDoneTasksWithoutCursor(t *testing.T) {
 	pastTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	todayTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, today, cookies...)
 	futureTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
-	expectedTasks := append(append(pastTasks, todayTasks...), futureTasks...)
+	expectedTasks := append(append(futureTasks, todayTasks...), pastTasks...)
 	support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
 	support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
@@ -326,8 +326,8 @@ func TestTasksGetDatedUntrashedDoneTasksWithCursor(t *testing.T) {
 	pastTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	todayTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, today, cookies...)
 	futureTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
-	cursor := pastTasks[0]
-	expectedTasks := append(append(pastTasks[1:], todayTasks...), futureTasks...)
+	cursor := futureTasks[0]
+	expectedTasks := append(append(futureTasks[1:], todayTasks...), pastTasks...)
 	support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
 	support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
@@ -416,7 +416,7 @@ func TestTasksGetDatedUntrashedDoneTasksFiltersByStartDate(t *testing.T) {
 	support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	todayTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, today, cookies...)
 	futureTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
-	expectedTasks := append(todayTasks, futureTasks...)
+	expectedTasks := append(futureTasks, todayTasks...)
 
 	resp := support.MakeJsonRequest(
 		t,
@@ -451,7 +451,7 @@ func TestTasksGetDatedUntrashedDoneTasksFiltersByEndDate(t *testing.T) {
 	pastTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	todayTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, today, cookies...)
 	support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
-	expectedTasks := append(pastTasks, todayTasks...)
+	expectedTasks := append(todayTasks, pastTasks...)
 
 	resp := support.MakeJsonRequest(
 		t,

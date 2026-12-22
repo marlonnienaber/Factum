@@ -34,7 +34,7 @@ function reset(): void {
 
 function compareTasksByDateAndRank(first: DatedUntrashedDoneTaskResponse, second: DatedUntrashedDoneTaskResponse): number {
 	const dateComparison = first.date.compare(second.date);
-	if (dateComparison !== 0) return dateComparison;
+	if (dateComparison !== 0) return -dateComparison;
 	return first.rank < second.rank ? -1 : first.rank > second.rank ? 1 : 0;
 }
 
