@@ -42,7 +42,7 @@ describe('backlog page tests', () => {
 		datedUntrashedDoneTaskStore.reset();
 		datedUntrashedOpenTaskStore.reset();
 		trashedTaskStore.reset();
-		categoryStore.setCategories([category]);
+		categoryStore.setCategories([personalCategory, workCategory]);
 	});
 
 	afterEach(async () => {
@@ -59,10 +59,34 @@ describe('backlog page tests', () => {
 			]);
 		});
 
+		describe('filtering', () => {
+			it('applies category filter', async () => {
+				const undatedTasks = [testData.noDatePartition.thirdTask];
+				const datedTasks = [testData.pastDatedPartition.thirdTask, testData.futureDatedPartition.thirdTask];
+				mockFilterResponses(undatedTasks, datedTasks);
+
+				const page = render(Page);
+				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
+				await userEvent.click(excludePersonalButtons[0]!);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+				expectRequestUrl(fetchMock, '/api/tasks/undated?categoryId=8');
+				expectRequestMethod(fetchMock, 'GET');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				expectRequestUrl(fetchMock, '/api/tasks/dated-untrashed-open?categoryId=8', 1);
+				expectRequestMethod(fetchMock, 'GET', 1);
+				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
+				expectRequestBody(fetchMock, undefined, 1);
+				expect(undatedTaskStore.undatedTasks).toEqual(undatedTasks);
+				expect(datedUntrashedOpenTaskStore.allTasks).toEqual(datedTasks);
+			});
+		});
+
 		describe('category operations', () => {
 			it('successfully creates and deletes a category', async () => {
-				const newCategoryId = 8;
-				const newCategoryTitle = 'Work';
+				const newCategoryId = 9;
+				const newCategoryTitle = 'Errands';
 				const newCategoryColor = '#3b82f6';
 
 				const createCategoryResponse = getResponse({ id: newCategoryId }, 201);
@@ -118,17 +142,17 @@ describe('backlog page tests', () => {
 				const page = render(Page);
 				await openCreateTaskDialog(page);
 				await openCategorySelect(page);
-				const deleteCategoryButton = await page.findByRole('button', { name: `Delete ${category.title}` });
+				const deleteCategoryButton = await page.findByRole('button', { name: `Delete ${personalCategory.title}` });
 				await userEvent.click(deleteCategoryButton);
 
 				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestUrl(fetchMock, `/api/categories/${category.id}`);
+				expectRequestUrl(fetchMock, `/api/categories/${personalCategory.id}`);
 				expectRequestMethod(fetchMock, 'DELETE');
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, undefined);
 				expect(toastErrorMock).toHaveBeenCalledOnce();
 				expect(toastErrorMock).toHaveBeenCalledWith(errorMessage);
-				expect(categoryStore.categories).toContainEqual(category);
+				expect(categoryStore.categories).toContainEqual(personalCategory);
 				expect(deleteCategoryButton).toBeInTheDocument();
 			});
 		});
@@ -137,7 +161,7 @@ describe('backlog page tests', () => {
 			it('reacts correctly to missing task title', async () => {
 				const page = render(Page);
 				await openCreateTaskDialog(page);
-				await selectCategory(page, category.title);
+				await selectCategory(page, personalCategory.title);
 				const titleInput = getInputById(page, 'task-title');
 				await userEvent.click(titleInput);
 				await userEvent.tab();
@@ -150,7 +174,7 @@ describe('backlog page tests', () => {
 			it('reacts correctly to too long task title', async () => {
 				const page = render(Page);
 				await openCreateTaskDialog(page);
-				await selectCategory(page, category.title);
+				await selectCategory(page, personalCategory.title);
 				const tooLongTitle = 'Plan the weekend hiking route '.repeat(4);
 				const titleInput = await enterTaskTitle(page, tooLongTitle);
 				await fireEvent.blur(titleInput);
@@ -163,7 +187,7 @@ describe('backlog page tests', () => {
 			it('reacts correctly to too long task description', async () => {
 				const page = render(Page);
 				await openCreateTaskDialog(page);
-				await selectCategory(page, category.title);
+				await selectCategory(page, personalCategory.title);
 				await enterTaskTitle(page, 'Plan a team workshop');
 				const tooLongDescription = 'Compare the available trails, travel times, and weather forecast. '.repeat(9);
 				const descriptionInput = await enterTaskDescription(page, tooLongDescription);
@@ -210,7 +234,7 @@ describe('backlog page tests', () => {
 				await openCreateTaskDialog(page);
 				await enterTaskTitle(page, title);
 				await enterTaskDescription(page, description);
-				await selectCategory(page, category.title);
+				await selectCategory(page, personalCategory.title);
 				const createButton = page.getByRole('button', { name: 'Create' });
 				await userEvent.click(createButton);
 
@@ -220,7 +244,7 @@ describe('backlog page tests', () => {
 				const requestBody = JSON.stringify({
 					title,
 					description,
-					categoryId: category.id
+					categoryId: personalCategory.id
 				});
 				expectRequestUrl(fetchMock, '/api/tasks');
 				expectRequestMethod(fetchMock, 'POST');
@@ -228,7 +252,7 @@ describe('backlog page tests', () => {
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
 				const tasksWithoutDateList = page.getByLabelText('Tasks without a date');
-				expectTaskToBePresent(tasksWithoutDateList, title, description, category.title);
+				expectTaskToBePresent(tasksWithoutDateList, title, description, personalCategory.title);
 			});
 		});
 
@@ -293,7 +317,7 @@ describe('backlog page tests', () => {
 
 				const response = getResponse({
 					id: task.id,
-					categoryId: category.id,
+					categoryId: personalCategory.id,
 					title: newTitle,
 					description: newDescription,
 					done: false,
@@ -315,7 +339,7 @@ describe('backlog page tests', () => {
 				const requestBody = JSON.stringify({
 					title: newTitle,
 					description: newDescription,
-					categoryId: category.id,
+					categoryId: personalCategory.id,
 					id: task.id
 				});
 				expectRequestUrl(fetchMock, '/api/tasks');
@@ -324,7 +348,7 @@ describe('backlog page tests', () => {
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
 				const tasksWithoutDateList = page.getByLabelText('Tasks without a date');
-				expectTaskToBePresent(tasksWithoutDateList, newTitle, newDescription, category.title);
+				expectTaskToBePresent(tasksWithoutDateList, newTitle, newDescription, personalCategory.title);
 			});
 
 			it('successfully edits a task with a date', async () => {
@@ -335,7 +359,7 @@ describe('backlog page tests', () => {
 
 				const response = getResponse({
 					id: task.id,
-					categoryId: category.id,
+					categoryId: personalCategory.id,
 					title: newTitle,
 					description: newDescription,
 					date: taskDate.toString(),
@@ -359,7 +383,7 @@ describe('backlog page tests', () => {
 				const requestBody = JSON.stringify({
 					title: newTitle,
 					description: newDescription,
-					categoryId: category.id,
+					categoryId: personalCategory.id,
 					date: serializedDate,
 					id: task.id
 				});
@@ -369,7 +393,7 @@ describe('backlog page tests', () => {
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
 				const datedTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
-				expectTaskToBePresent(datedTaskList, newTitle, newDescription, category.title);
+				expectTaskToBePresent(datedTaskList, newTitle, newDescription, personalCategory.title);
 			});
 		});
 
@@ -450,7 +474,7 @@ describe('backlog page tests', () => {
 					page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`),
 					task.title,
 					task.description,
-					category.title
+					personalCategory.title
 				);
 				expect(datedUntrashedDoneTaskStore.allTasks).toHaveLength(0);
 			});
@@ -529,7 +553,7 @@ describe('backlog page tests', () => {
 				rank: movedTaskRank
 			});
 			const todayTaskList = page.getByLabelText('Tasks dated Today');
-			expectTaskToBePresent(todayTaskList, task.title, task.description, category.title);
+			expectTaskToBePresent(todayTaskList, task.title, task.description, personalCategory.title);
 		});
 
 		describe('task batch operations', () => {
@@ -1092,10 +1116,94 @@ describe('backlog page tests', () => {
 		});
 
 		describe('infinite scroll', () => {
-			it('loads more tasks without a date', async () => {
+			it('loads more undated tasks with applied filters', async () => {
+				const undatedTasks = [testData.noDatePartition.thirdTask];
+				const datedTasks = [testData.futureDatedPartition.thirdTask];
+				mockFilterResponses(undatedTasks, datedTasks, true);
+
+				const page = render(Page);
+				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
+				await userEvent.click(excludePersonalButtons[0]!);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+				fetchMock.mockClear();
+
 				const nextTaskResponse = {
 					id: 13,
-					categoryId: category.id,
+					categoryId: workCategory.id,
+					title: 'Next task',
+					rank: generateKeyBetween(testData.noDatePartition.thirdTask.rank, undefined)
+				};
+				const nextTask: UndatedTaskResponse = { ...nextTaskResponse, done: false };
+				const resolveFetch = mockPendingFetch(fetchMock);
+				const taskColumn = getTaskColumn(page, 'No Date Assigned');
+				intersectionObserverMock.enterNode(getLoadingSentinel(taskColumn));
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				expectRequestPath(fetchMock, '/api/tasks/undated');
+				expectRequestMethod(fetchMock, 'GET');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				expect(getRequestSearchParameter(fetchMock, 'categoryId')).toBe(String(workCategory.id));
+				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.noDatePartition.thirdTask.rank);
+
+				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
+
+				await waitFor(() => expect(undatedTaskStore.undatedTasks).toContainEqual(nextTask));
+				expect(undatedTaskStore.hasMore).toBe(false);
+				expectTaskToBePresent(taskColumn, nextTask.title, nextTask.description, workCategory.title);
+				expect(taskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
+			});
+
+			it('loads more dated tasks with applied filters', async () => {
+				const undatedTasks = [testData.noDatePartition.thirdTask];
+				const datedTasks = [testData.futureDatedPartition.thirdTask];
+				mockFilterResponses(undatedTasks, datedTasks, true);
+
+				const page = render(Page);
+				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
+				await userEvent.click(excludePersonalButtons[0]!);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+				fetchMock.mockClear();
+
+				const nextTaskResponse = {
+					id: 13,
+					categoryId: workCategory.id,
+					title: 'Next task',
+					date: testData.futureDatedPartitionDate.toString(),
+					rank: generateKeyBetween(testData.futureDatedPartition.thirdTask.rank, undefined)
+				};
+				const nextTask: DatedUntrashedOpenTaskResponse = {
+					...nextTaskResponse,
+					date: testData.futureDatedPartitionDate,
+					done: false
+				};
+				const resolveFetch = mockPendingFetch(fetchMock);
+				const taskColumn = getTaskColumn(page, 'Date Assigned');
+				intersectionObserverMock.enterNode(getLoadingSentinel(taskColumn));
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-open');
+				expectRequestMethod(fetchMock, 'GET');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				expect(getRequestSearchParameter(fetchMock, 'categoryId')).toBe(String(workCategory.id));
+				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.futureDatedPartition.thirdTask.rank);
+				expect(getRequestSearchParameter(fetchMock, 'date')).toBe(testData.futureDatedPartitionDate.toString());
+
+				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
+
+				await waitFor(() => expect(datedUntrashedOpenTaskStore.allTasks).toContainEqual(nextTask));
+				expect(datedUntrashedOpenTaskStore.allTasksHasMore).toBe(false);
+				expectTaskToBePresent(taskColumn, nextTask.title, nextTask.description, workCategory.title);
+				expect(taskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
+			});
+
+			it('loads more undated tasks without applied filters', async () => {
+				const nextTaskResponse = {
+					id: 13,
+					categoryId: personalCategory.id,
 					title: 'Buy train tickets',
 					rank: generateKeyBetween(testData.noDatePartition.thirdTask.rank, undefined)
 				};
@@ -1121,15 +1229,15 @@ describe('backlog page tests', () => {
 
 				await waitFor(() => expect(undatedTaskStore.undatedTasks).toContainEqual(nextTask));
 				expect(undatedTaskStore.hasMore).toBe(false);
-				expectTaskToBePresent(noDateColumn, nextTask.title, nextTask.description, category.title);
+				expectTaskToBePresent(noDateColumn, nextTask.title, nextTask.description, personalCategory.title);
 				expect(noDateColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 				expect(datedUntrashedOpenTaskStore.allTasks).toEqual(existingDatedTasks);
 			});
 
-			it('loads more tasks with a date other than today', async () => {
+			it('loads more dated tasks without applied filters', async () => {
 				const nextTaskResponse = {
 					id: 13,
-					categoryId: category.id,
+					categoryId: personalCategory.id,
 					title: 'Check in for the train',
 					date: testData.futureDatedPartitionDate.toString(),
 					rank: generateKeyBetween(testData.futureDatedPartition.thirdTask.rank, undefined)
@@ -1160,7 +1268,7 @@ describe('backlog page tests', () => {
 				await waitFor(() => expect(datedUntrashedOpenTaskStore.allTasks).toContainEqual(nextTask));
 				expect(datedUntrashedOpenTaskStore.allTasksHasMore).toBe(false);
 				const taskList = page.getByLabelText(`Tasks dated ${testData.futureDatedPartitionLabel}`);
-				expectTaskToBePresent(taskList, nextTask.title, nextTask.description, category.title);
+				expectTaskToBePresent(taskList, nextTask.title, nextTask.description, personalCategory.title);
 				expect(datedColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 			});
 
@@ -1193,7 +1301,8 @@ describe('backlog page tests', () => {
 
 const fetchMock = vi.fn();
 const toastErrorMock = vi.mocked(toast.error);
-const category = { id: 7, title: 'Personal', color: '#22c55e' };
+const personalCategory = { id: 7, title: 'Personal', color: '#22c55e' };
+const workCategory = { id: 8, title: 'Work', color: '#3b82f6' };
 const localTimeZone = getLocalTimeZone();
 const todayDate = today(localTimeZone);
 const testData = createTestData();
@@ -1211,44 +1320,65 @@ function createTestData() {
 	let taskId = 1;
 
 	const noDateTaskDetails = [
-		{ title: 'Plan weekend hiking route', description: 'Compare trails near Munich and choose one suitable for Saturday.' },
-		{ title: 'Organize the photo archive' },
-		{ title: 'Call the bicycle repair shop', description: 'Ask when the replacement brake pads will arrive.' }
+		{
+			categoryId: personalCategory.id,
+			title: 'Plan weekend hiking route',
+			description: 'Compare trails near Munich and choose one suitable for Saturday.'
+		},
+		{ categoryId: personalCategory.id, title: 'Organize the photo archive' },
+		{
+			categoryId: workCategory.id,
+			title: 'Call the bicycle repair shop',
+			description: 'Ask when the replacement brake pads will arrive.'
+		}
 	] as const;
 	const noDateTaskRanks = generateNKeysBetween(undefined, undefined, noDateTaskDetails.length);
 	const noDateTasks: UndatedTaskResponse[] = noDateTaskDetails.map((details, index) => ({
 		...details,
 		id: taskId++,
-		categoryId: category.id,
 		rank: noDateTaskRanks[index],
 		done: false
 	}));
 
 	const pastDatedTaskDetails = [
-		{ title: 'Renew the library books', description: 'Extend the loans that are due this week.' },
-		{ title: 'Reply to the dentist', description: 'Confirm the proposed appointment for next month.' },
-		{ title: 'Back up the laptop' }
+		{
+			categoryId: personalCategory.id,
+			title: 'Renew the library books',
+			description: 'Extend the loans that are due this week.'
+		},
+		{
+			categoryId: personalCategory.id,
+			title: 'Reply to the dentist',
+			description: 'Confirm the proposed appointment for next month.'
+		},
+		{ categoryId: workCategory.id, title: 'Back up the laptop' }
 	] as const;
 	const pastDatedTaskRanks = generateNKeysBetween(undefined, undefined, pastDatedTaskDetails.length);
 	const pastDatedTasks: DatedUntrashedOpenTaskResponse[] = pastDatedTaskDetails.map((details, index) => ({
 		...details,
 		id: taskId++,
-		categoryId: category.id,
 		date: pastDatedDate,
 		rank: pastDatedTaskRanks[index],
 		done: false
 	}));
 
 	const futureDatedTaskDetails = [
-		{ title: 'Pack the conference bag', description: 'Include the charger, notebook, and name badge.' },
-		{ title: 'Confirm the train seat', description: 'Check the carriage and seat number in the booking.' },
-		{ title: 'Download the city map', description: 'Save an offline map before leaving home.' }
+		{
+			categoryId: personalCategory.id,
+			title: 'Pack the conference bag',
+			description: 'Include the charger, notebook, and name badge.'
+		},
+		{
+			categoryId: personalCategory.id,
+			title: 'Confirm the train seat',
+			description: 'Check the carriage and seat number in the booking.'
+		},
+		{ categoryId: workCategory.id, title: 'Download the city map', description: 'Save an offline map before leaving home.' }
 	] as const;
 	const futureDatedTaskRanks = generateNKeysBetween(undefined, undefined, futureDatedTaskDetails.length);
 	const futureDatedTasks: DatedUntrashedOpenTaskResponse[] = futureDatedTaskDetails.map((details, index) => ({
 		...details,
 		id: taskId++,
-		categoryId: category.id,
 		date: futureDatedDate,
 		rank: futureDatedTaskRanks[index],
 		done: false
@@ -1340,7 +1470,7 @@ function addTasksExceedingMaximumBatchSize(): string[] {
 	const ranks = generateNKeysBetween(undefined, undefined, taskCount);
 	const tasks = ranks.map((rank, index) => ({
 		id: firstTaskId + index,
-		categoryId: category.id,
+		categoryId: personalCategory.id,
 		title: `Review project note ${index + 1}`,
 		description: `Review and organize project note ${index + 1}.`,
 		rank,
@@ -1400,6 +1530,25 @@ function expectTaskToBePresent(
 function expectTaskNotToBePresent(page: RenderResult<typeof Page>, title: string): void {
 	const task = page.queryByRole('listitem', { name: title });
 	expect(task).not.toBeInTheDocument();
+}
+
+function mockFilterResponses(
+	undatedTasks: UndatedTaskResponse[],
+	datedTasks: DatedUntrashedOpenTaskResponse[],
+	hasMore = false
+): void {
+	const serializeTasks = (tasks: (UndatedTaskResponse | DatedUntrashedOpenTaskResponse)[]) =>
+		tasks.map((task) => ({
+			id: task.id,
+			categoryId: task.categoryId,
+			title: task.title,
+			description: task.description,
+			...('date' in task ? { date: task.date.toString() } : {}),
+			rank: task.rank
+		}));
+	const undatedTasksResponse = getResponse({ tasks: serializeTasks(undatedTasks), hasMore });
+	const datedTasksResponse = getResponse({ tasks: serializeTasks(datedTasks), hasMore });
+	fetchMock.mockResolvedValueOnce(undatedTasksResponse).mockResolvedValueOnce(datedTasksResponse);
 }
 
 function getTaskColumn(page: RenderResult<typeof Page>, heading: string): HTMLElement {

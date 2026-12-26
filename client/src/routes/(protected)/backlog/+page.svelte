@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { CalendarDays, MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
+	import { CalendarDays, Ghost, MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
+	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
+	import { categoryStore } from '$lib/stores/category-store.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
@@ -26,6 +28,7 @@
 	let dragging = $state(false);
 	let selectionEnabled = $state(false);
 	let selectedTaskIds = $state<number[]>([]);
+	let unselectedCategoryIds = $state<number[]>([]);
 	let undatedTaskDragItems = $state<TaskDragItem[]>([...undatedTaskStore.undatedTasks]);
 	let dateKeyToDatedTaskDragItemsRecord = $state<Record<string, TaskDragItem[]>>(createGroupKeyToDatedTaskItemsRecord());
 
@@ -36,9 +39,7 @@
 	});
 
 	function createGroupKeyToDatedTaskItemsRecord(): Record<string, TaskDragItem[]> {
-		const dateKeyToTaskDragItemsMap = Map.groupBy(datedUntrashedOpenTaskStore.allTasks, (task) =>
-			task.date.toString()
-		);
+		const dateKeyToTaskDragItemsMap = Map.groupBy(datedUntrashedOpenTaskStore.allTasks, (task) => task.date.toString());
 		return Object.fromEntries(dateKeyToTaskDragItemsMap);
 	}
 
@@ -122,14 +123,35 @@
 
 	function loadMoreUndatedTasks(): Promise<void> | undefined {
 		const lastLoadedTaskRank = undatedTaskStore.undatedTasks.at(-1)?.rank;
-		if (lastLoadedTaskRank !== undefined) return taskService.fetchUndatedTasks(lastLoadedTaskRank);
+		if (lastLoadedTaskRank !== undefined) return taskService.fetchUndatedTasks(lastLoadedTaskRank, getSelectedCategoryIds());
 	}
 
 	function loadMoreDatedUntrashedOpenTasks(): Promise<void> | undefined {
 		const lastLoadedTask = datedUntrashedOpenTaskStore.allTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
-			return taskService.fetchDatedUntrashedOpenTasks({ date: lastLoadedTask.date, rank: lastLoadedTask.rank });
+			return taskService.fetchDatedUntrashedOpenTasks(
+				{ date: lastLoadedTask.date, rank: lastLoadedTask.rank },
+				getSelectedCategoryIds()
+			);
 		}
+	}
+
+	function handleCategorySelectionChange(nextUnselectedCategoryIds: number[]): void {
+		unselectedCategoryIds = nextUnselectedCategoryIds;
+		const selectedCategoryIds = getSelectedCategoryIds();
+		if (selectedCategoryIds.length === 0) {
+			undatedTaskStore.reset();
+			datedUntrashedOpenTaskStore.clearAllTasksPages();
+		} else {
+			void taskService.fetchUndatedTasks(undefined, selectedCategoryIds);
+			void taskService.fetchDatedUntrashedOpenTasks(undefined, selectedCategoryIds);
+		}
+	}
+
+	function getSelectedCategoryIds(): number[] {
+		return categoryStore.categories
+			.filter((category) => !unselectedCategoryIds.includes(category.id))
+			.map((category) => category.id);
 	}
 
 	function startTaskSelection(): void {
@@ -183,6 +205,9 @@
 					Trash
 					{#snippet trailingIcon()}<Trash2 size={17} aria-hidden="true" />{/snippet}
 				</Button>
+				<span class:limit-exceeded={selectedTaskIds.length > maximumBatchSize} class="selection-count">
+					{selectedTaskIds.length} / {maximumBatchSize}
+				</span>
 			{:else}
 				<Button onclick={openCreateTaskDialog}>
 					Add Task
@@ -193,12 +218,21 @@
 					{#snippet trailingIcon()}<MousePointer2 size={17} aria-hidden="true" />{/snippet}
 				</Button>
 			{/if}
-			{#if selectionEnabled}
-				<span class:limit-exceeded={selectedTaskIds.length > maximumBatchSize} class="selection-count">
-					{selectedTaskIds.length} / {maximumBatchSize}
-				</span>
-			{/if}
 		</div>
+		<section class="category-selection-section">
+			<h1>Category Filter</h1>
+			<div class="category-filter-container">
+				{#if categoryStore.categories.length === 0}
+					<div class="no-categories">
+						<Ghost size={40} aria-hidden="true" />
+						<span>No Categories Available</span>
+					</div>
+				{:else}
+					<CategoryFilter {unselectedCategoryIds} onSelectionChange={handleCategorySelectionChange} />
+				{/if}
+			</div>
+		</section>
+		<section class="placeholder-section" aria-hidden="true"></section>
 	</div>
 	<div class="no-date-section">
 		<h1>No Date Assigned</h1>
@@ -301,16 +335,15 @@
 		}
 
 		.left-column-container {
-			grid-column: 1;
-			display: flex;
-			flex-direction: column;
+			display: grid;
+			grid-template-rows: 3.75rem repeat(2, minmax(0, 1fr));
 			min-height: 0;
+			gap: 1rem;
 
 			.controls-section {
 				display: flex;
 				align-items: center;
 				gap: 0.75rem;
-				width: 100%;
 				box-sizing: border-box;
 				padding: 0.75rem;
 				border: 1px solid var(--border);
@@ -325,6 +358,44 @@
 						color: var(--danger);
 					}
 				}
+			}
+
+			.category-selection-section {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr);
+				min-height: 0;
+				box-sizing: border-box;
+				padding: 0.75rem;
+				row-gap: 0.75rem;
+				border: 1px solid var(--border);
+				border-radius: 0.75rem;
+
+				.category-filter-container {
+					display: flex;
+					align-items: safe center;
+					justify-content: center;
+					min-height: 0;
+
+					.no-categories {
+						display: flex;
+						flex-direction: column;
+						align-items: center;
+						gap: 0.75rem;
+						color: var(--text);
+						font-size: 0.875rem;
+
+						span {
+							color: var(--text-subtle);
+						}
+					}
+				}
+			}
+
+			.placeholder-section {
+				min-height: 0;
+				box-sizing: border-box;
+				border: 1px solid var(--border);
+				border-radius: 0.75rem;
 			}
 		}
 

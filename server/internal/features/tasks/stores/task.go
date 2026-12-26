@@ -686,7 +686,7 @@ func (store *TaskStore) InsertTask(
 	return &task, nil
 }
 
-func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, userId int64, rank *string) (*transport.GetUndatedTasksResponse, error) {
+func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, userId int64, categoryIds []int64, rank *string) (*transport.GetUndatedTasksResponse, error) {
 	errorTraceMessage := "retrieving undated untrashed undone tasks failed"
 
 	tasks := make([]transport.UndatedTaskResponse, 0, tasksBatchSize+1)
@@ -698,13 +698,14 @@ func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, user
 		       rank
 		FROM tasks
 		WHERE user_id = $1
+		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
 		  AND date IS NULL
 		  AND trashed = FALSE
 		  AND done = FALSE
-		  AND ($2::TEXT IS NULL OR rank > $2)
+		  AND ($3::TEXT IS NULL OR rank > $3)
 		ORDER BY rank ASC
-		LIMIT $3
-	`, userId, rank, tasksBatchSize+1)
+		LIMIT $4
+	`, userId, pq.Array(categoryIds), rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
@@ -798,6 +799,7 @@ func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 func (store *TaskStore) GetDatedUntrashedOpenTasks(
 	ctx context.Context,
 	userId int64,
+	categoryIds []int64,
 	date *time.Time,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
@@ -813,23 +815,24 @@ func (store *TaskStore) GetDatedUntrashedOpenTasks(
 		       rank
 		FROM tasks
 		WHERE user_id = $1
+		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
 		  AND date IS NOT NULL
 		  AND trashed = FALSE
 		  AND done = FALSE
 		  AND (
-		      ($2::DATE IS NULL AND $3::TEXT IS NULL)
+		      ($3::DATE IS NULL AND $4::TEXT IS NULL)
 		      OR (
-		          $2::DATE IS NOT NULL
-		          AND $3::TEXT IS NOT NULL
+		          $3::DATE IS NOT NULL
+		          AND $4::TEXT IS NOT NULL
 		          AND (
-		              date > $2
-		              OR (date = $2 AND rank > $3)
+		              date > $3
+		              OR (date = $3 AND rank > $4)
 		          )
 		      )
 		  )
 		ORDER BY date ASC, rank ASC
-		LIMIT $4
-	`, userId, date, rank, tasksBatchSize+1)
+		LIMIT $5
+	`, userId, pq.Array(categoryIds), date, rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
