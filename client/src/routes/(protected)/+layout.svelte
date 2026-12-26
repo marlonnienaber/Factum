@@ -10,6 +10,7 @@
 	import { trashedTaskStore } from '$lib/stores/trashed-task-store.svelte';
 	import { themeStore } from '$lib/stores/theme-store.svelte';
 	import { todayProgressStore } from '$lib/stores/today-progress-store.svelte';
+	import { schedulingStore } from '$lib/stores/scheduling-store.svelte';
 	import { undatedTaskStore } from '$lib/stores/undated-task-store.svelte';
 	import { LogOut, Moon, Sun } from '@lucide/svelte';
 	import logoBlack from '$lib/assets/logo-black.svg';
@@ -33,6 +34,7 @@
 					undatedTaskStore.reset();
 					trashedTaskStore.reset();
 					todayProgressStore.reset();
+					schedulingStore.reset();
 					void goto(resolve('/sign-in'));
 				}
 			}

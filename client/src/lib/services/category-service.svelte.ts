@@ -24,7 +24,9 @@ async function createCategory(request: CreateNewCategoryRequest): Promise<void> 
 		request,
 		CreateCategoryResponseSchema
 	);
-	if (networkCall.status === 'success') categoryStore.addCategory({ ...request, id: networkCall.result.id });
+	if (networkCall.status === 'success') {
+		categoryStore.addCategory({ id: networkCall.result.id, title: request.title, color: request.color });
+	}
 }
 
 async function deleteCategory(id: number): Promise<void> {

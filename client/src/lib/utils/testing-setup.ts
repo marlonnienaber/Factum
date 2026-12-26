@@ -5,6 +5,16 @@ import { afterAll, vi } from 'vitest';
 HTMLElement.prototype.hasPointerCapture ??= () => false;
 HTMLElement.prototype.setPointerCapture ??= () => {};
 HTMLElement.prototype.releasePointerCapture ??= () => {};
+window.matchMedia ??= (query: string): MediaQueryList => ({
+	matches: false,
+	media: query,
+	onchange: null,
+	addEventListener: () => {},
+	removeEventListener: () => {},
+	addListener: () => {},
+	removeListener: () => {},
+	dispatchEvent: () => false
+});
 
 configMocks({ afterAll });
 

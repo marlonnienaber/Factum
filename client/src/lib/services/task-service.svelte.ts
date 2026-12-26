@@ -11,7 +11,9 @@ import { datedUntrashedDoneTaskStore } from '$lib/stores/dated-untrashed-done-ta
 import { datedUntrashedOpenTaskStore } from '$lib/stores/dated-untrashed-open-task-store.svelte';
 import { trashedTaskStore } from '$lib/stores/trashed-task-store.svelte';
 import { undatedTaskStore } from '$lib/stores/undated-task-store.svelte';
-import { todayProgressStore, type ProgressRelevantTaskState } from '$lib/stores/today-progress-store.svelte';
+import { todayProgressStore } from '$lib/stores/today-progress-store.svelte';
+import type { CountRelevantTaskState } from '$lib/types/other/count-relevant-task-state';
+import { schedulingStore } from '$lib/stores/scheduling-store.svelte';
 import type { BatchTrashTasksRequest } from '$lib/types/requests/batch-trash-tasks-request';
 import type { BatchUpdateDoneRequest } from '$lib/types/requests/batch-update-done-request';
 import type { CreateTaskRequest } from '$lib/types/requests/create-task-request';
@@ -32,11 +34,11 @@ import {
 } from '$lib/types/responses/get-dated-untrashed-open-tasks-response';
 import { GetUndatedTasksResponseSchema, type GetUndatedTasksResponse } from '$lib/types/responses/get-undated-tasks-response';
 import { GetTrashedTasksResponseSchema, type GetTrashedTasksResponse } from '$lib/types/responses/get-trashed-tasks-response';
-import {
-	GetTrashedTasksExistResponseSchema,
-	type GetTrashedTasksExistResponse
-} from '$lib/types/responses/get-trashed-tasks-exist-response';
 import { GetTodayProgressResponseSchema, type GetTodayProgressResponse } from '$lib/types/responses/get-today-progress-response';
+import {
+	GetSchedulingStateResponseSchema,
+	type GetSchedulingStateResponse
+} from '$lib/types/responses/get-scheduling-state-response';
 import type { TrashedTaskResponse } from '$lib/types/responses/trashed-task-response';
 import { TrashTaskResponseSchema, type TrashTaskResponse } from '$lib/types/responses/trash-task-response';
 import { RestoreTaskResponseSchema, type RestoreTaskResponse } from '$lib/types/responses/restore-task-response';
@@ -47,11 +49,20 @@ import type { DateValue } from '@internationalized/date';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
-function getProgressRelevantTaskState(taskId: number): ProgressRelevantTaskState | undefined {
-	const openTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.find((task) => task.id === taskId);
+function applyTaskTransition(previousState?: CountRelevantTaskState, nextState?: CountRelevantTaskState): void {
+	todayProgressStore.applyTaskTransition(previousState, nextState);
+	schedulingStore.applyTaskTransition(previousState, nextState);
+}
+
+function getCountRelevantTaskState(taskId: number): CountRelevantTaskState | undefined {
+	const openTask =
+		datedUntrashedOpenTaskStore.todayTasks.find((task) => task.id === taskId) ??
+		datedUntrashedOpenTaskStore.allTasks.find((task) => task.id === taskId);
 	if (openTask !== undefined) return { date: openTask.date, done: false, trashed: false };
 
-	const doneTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === taskId);
+	const doneTask =
+		datedUntrashedDoneTaskStore.todayTasks.find((task) => task.id === taskId) ??
+		datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === taskId);
 	if (doneTask !== undefined) return { date: doneTask.date, done: true, trashed: false };
 
 	const undatedTask = undatedTaskStore.undatedTasks.find((task) => task.id === taskId);
@@ -85,15 +96,19 @@ async function fetchDatedUntrashedDoneTasks(
 	);
 	if (networkCall.status === 'success') {
 		if (cursor === undefined) {
-			datedUntrashedDoneTaskStore.reset();
+			datedUntrashedDoneTaskStore.clearAllTasksPages();
 		}
-		datedUntrashedDoneTaskStore.addPage(networkCall.result.tasks, networkCall.result.hasMore);
+		datedUntrashedDoneTaskStore.addAllTasksPage(networkCall.result.tasks, networkCall.result.hasMore);
 	}
 }
 
-async function fetchUndatedTasks(rank?: string): Promise<void> {
+async function fetchUndatedTasks(rank?: string, categoryIds: number[] = []): Promise<void> {
+	const queryParameters = new SvelteURLSearchParams();
+	for (const categoryId of categoryIds) queryParameters.append('categoryId', String(categoryId));
+	if (rank !== undefined) queryParameters.set('rank', rank);
+	const encodedQueryParameters = queryParameters.toString();
 	const networkCall: NetworkCall<GetUndatedTasksResponse> = await jsonGetWithoutBodyWithResponse(
-		`/api/tasks/undated${rank ? `?rank=${encodeURIComponent(rank)}` : ''}`,
+		`/api/tasks/undated${encodedQueryParameters ? `?${encodedQueryParameters}` : ''}`,
 		GetUndatedTasksResponseSchema
 	);
 	if (networkCall.status === 'success') {
@@ -102,9 +117,8 @@ async function fetchUndatedTasks(rank?: string): Promise<void> {
 	}
 }
 
-async function fetchDatedUntrashedOpenTodayTasks(rank?: string, categoryIds: number[] = []): Promise<void> {
+async function fetchDatedUntrashedOpenTodayTasks(rank?: string): Promise<void> {
 	const queryParameters = new SvelteURLSearchParams();
-	for (const categoryId of categoryIds) queryParameters.append('categoryId', String(categoryId));
 	if (rank !== undefined) queryParameters.set('rank', rank);
 	const encodedQueryParameters = queryParameters.toString();
 	const networkCall: NetworkCall<GetDatedUntrashedOpenTasksResponse> = await jsonGetWithoutBodyWithResponse(
@@ -112,14 +126,13 @@ async function fetchDatedUntrashedOpenTodayTasks(rank?: string, categoryIds: num
 		GetDatedUntrashedOpenTasksResponseSchema
 	);
 	if (networkCall.status === 'success') {
-		if (rank === undefined) datedUntrashedOpenTaskStore.clearTodayPages();
-		datedUntrashedOpenTaskStore.addTodayPage(networkCall.result.tasks, networkCall.result.hasMore);
+		if (rank === undefined) datedUntrashedOpenTaskStore.clearTodayTasksPages();
+		datedUntrashedOpenTaskStore.addTodayTasksPage(networkCall.result.tasks, networkCall.result.hasMore);
 	}
 }
 
-async function fetchDatedUntrashedDoneTodayTasks(rank?: string, categoryIds: number[] = []): Promise<void> {
+async function fetchDatedUntrashedDoneTodayTasks(rank?: string): Promise<void> {
 	const queryParameters = new SvelteURLSearchParams();
-	for (const categoryId of categoryIds) queryParameters.append('categoryId', String(categoryId));
 	if (rank !== undefined) queryParameters.set('rank', rank);
 	const encodedQueryParameters = queryParameters.toString();
 	const networkCall: NetworkCall<GetDatedUntrashedDoneTasksResponse> = await jsonGetWithoutBodyWithResponse(
@@ -127,22 +140,26 @@ async function fetchDatedUntrashedDoneTodayTasks(rank?: string, categoryIds: num
 		GetDatedUntrashedDoneTasksResponseSchema
 	);
 	if (networkCall.status === 'success') {
-		if (rank === undefined) datedUntrashedDoneTaskStore.reset();
-		datedUntrashedDoneTaskStore.addPage(networkCall.result.tasks, networkCall.result.hasMore);
+		if (rank === undefined) datedUntrashedDoneTaskStore.clearTodayTasksPages();
+		datedUntrashedDoneTaskStore.addTodayTasksPage(networkCall.result.tasks, networkCall.result.hasMore);
 	}
 }
 
-async function fetchDatedUntrashedOpenNonTodayTasks(cursor?: DatedUntrashedTasksCursor): Promise<void> {
-	const queryParameters = cursor
-		? `?date=${encodeURIComponent(cursor.date.toString())}&rank=${encodeURIComponent(cursor.rank)}`
-		: '';
+async function fetchDatedUntrashedOpenTasks(cursor?: DatedUntrashedTasksCursor, categoryIds: number[] = []): Promise<void> {
+	const queryParameters = new SvelteURLSearchParams();
+	for (const categoryId of categoryIds) queryParameters.append('categoryId', String(categoryId));
+	if (cursor !== undefined) {
+		queryParameters.set('date', cursor.date.toString());
+		queryParameters.set('rank', cursor.rank);
+	}
+	const encodedQueryParameters = queryParameters.toString();
 	const networkCall: NetworkCall<GetDatedUntrashedOpenTasksResponse> = await jsonGetWithoutBodyWithResponse(
-		`/api/tasks/dated-untrashed-open-non-today${queryParameters}`,
+		`/api/tasks/dated-untrashed-open${encodedQueryParameters ? `?${encodedQueryParameters}` : ''}`,
 		GetDatedUntrashedOpenTasksResponseSchema
 	);
 	if (networkCall.status === 'success') {
-		if (cursor === undefined) datedUntrashedOpenTaskStore.clearNonTodayPages();
-		datedUntrashedOpenTaskStore.addNonTodayPage(networkCall.result.tasks, networkCall.result.hasMore);
+		if (cursor === undefined) datedUntrashedOpenTaskStore.clearAllTasksPages();
+		datedUntrashedOpenTaskStore.addAllTasksPage(networkCall.result.tasks, networkCall.result.hasMore);
 	}
 }
 
@@ -170,22 +187,20 @@ async function fetchTrashedTasks(
 	}
 }
 
-async function fetchTrashedTasksExist(): Promise<void> {
-	const networkCall: NetworkCall<GetTrashedTasksExistResponse> = await jsonGetWithoutBodyWithResponse(
-		'/api/tasks/trashed/exists',
-		GetTrashedTasksExistResponseSchema
-	);
-	if (networkCall.status === 'success') {
-		trashedTaskStore.setTrashedTasksExist(networkCall.result.trashedTasksExist);
-	}
-}
-
 async function fetchTodayProgress(): Promise<void> {
 	const networkCall: NetworkCall<GetTodayProgressResponse> = await jsonGetWithoutBodyWithResponse(
 		'/api/tasks/today-progress',
 		GetTodayProgressResponseSchema
 	);
 	if (networkCall.status === 'success') todayProgressStore.setProgress(networkCall.result);
+}
+
+async function fetchSchedulingState(): Promise<void> {
+	const networkCall: NetworkCall<GetSchedulingStateResponse> = await jsonGetWithoutBodyWithResponse(
+		'/api/tasks/scheduling-state',
+		GetSchedulingStateResponseSchema
+	);
+	if (networkCall.status === 'success') schedulingStore.setSchedulingState(networkCall.result);
 }
 
 async function createTask(request: CreateTaskRequest): Promise<void> {
@@ -198,17 +213,27 @@ async function createTask(request: CreateTaskRequest): Promise<void> {
 
 	const previousState = undefined;
 	const nextState = { date: request.date, done: false, trashed: false };
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	if (request.date !== undefined) {
 		datedUntrashedOpenTaskStore.addOrUpdateTask({
-			...request,
-			...networkCall.result,
+			id: networkCall.result.id,
+			categoryId: request.categoryId,
+			title: request.title,
+			description: request.description,
 			date: request.date,
+			rank: networkCall.result.rank,
 			done: false
 		});
 	} else {
-		undatedTaskStore.addOrUpdateTask({ ...request, ...networkCall.result, done: false });
+		undatedTaskStore.addOrUpdateTask({
+			id: networkCall.result.id,
+			categoryId: request.categoryId,
+			title: request.title,
+			description: request.description,
+			rank: networkCall.result.rank,
+			done: false
+		});
 	}
 }
 
@@ -226,32 +251,67 @@ async function updateTask(request: UpdateTaskRequest): Promise<void> {
 		return;
 	}
 
-	const previousState = getProgressRelevantTaskState(request.id);
+	const previousState = getCountRelevantTaskState(request.id);
 	const nextState = {
 		date: updatedTask.date,
 		done: updatedTask.done,
 		trashed: updatedTask.trashed
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	undatedTaskStore.removeTask(request.id);
 	datedUntrashedOpenTaskStore.removeTask(request.id);
 	datedUntrashedDoneTaskStore.removeTask(request.id);
 	trashedTaskStore.removeTask(request.id);
 	if (updatedTask.trashed) {
-		trashedTaskStore.addOrUpdateTask(updatedTask);
+		trashedTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			date: updatedTask.date,
+			done: updatedTask.done,
+			rank: updatedTask.rank
+		});
 	} else if (updatedTask.done && updatedTask.date !== undefined) {
-		datedUntrashedDoneTaskStore.addOrUpdateTask({ ...updatedTask, date: updatedTask.date, done: true });
+		datedUntrashedDoneTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			date: updatedTask.date,
+			rank: updatedTask.rank,
+			done: true
+		});
 	} else if (updatedTask.date !== undefined) {
-		datedUntrashedOpenTaskStore.addOrUpdateTask({ ...updatedTask, date: updatedTask.date, done: false });
+		datedUntrashedOpenTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			date: updatedTask.date,
+			rank: updatedTask.rank,
+			done: false
+		});
 	} else {
-		undatedTaskStore.addOrUpdateTask({ ...updatedTask, done: false });
+		undatedTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			rank: updatedTask.rank,
+			done: false
+		});
 	}
 }
 
 async function toggleTaskDone(id: number): Promise<void> {
-	const datedOpenTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.find((task) => task.id === id);
-	const datedDoneTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === id);
+	const datedOpenTask =
+		datedUntrashedOpenTaskStore.todayTasks.find((task) => task.id === id) ??
+		datedUntrashedOpenTaskStore.allTasks.find((task) => task.id === id);
+	const datedDoneTask =
+		datedUntrashedDoneTaskStore.todayTasks.find((task) => task.id === id) ??
+		datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === id);
 	const undatedTask = undatedTaskStore.undatedTasks.find((task) => task.id === id);
 	const trashedTask = trashedTaskStore.trashedTasks.find((task) => task.id === id);
 	const task = datedOpenTask ?? datedDoneTask ?? undatedTask ?? trashedTask;
@@ -263,19 +323,23 @@ async function toggleTaskDone(id: number): Promise<void> {
 	);
 	if (networkCall.status !== 'success') return;
 
-	const previousState = getProgressRelevantTaskState(id);
+	const previousState = getCountRelevantTaskState(id);
 	const nextState = {
 		date: networkCall.result.date,
 		done: !task.done,
 		trashed: trashedTask !== undefined
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	if (trashedTask !== undefined) {
 		trashedTaskStore.addOrUpdateTask({
-			...trashedTask,
+			id: trashedTask.id,
+			categoryId: trashedTask.categoryId,
+			title: trashedTask.title,
+			description: trashedTask.description,
 			date: networkCall.result.date,
-			done: !trashedTask.done
+			done: !trashedTask.done,
+			rank: trashedTask.rank
 		});
 		return;
 	}
@@ -289,28 +353,34 @@ async function toggleTaskDone(id: number): Promise<void> {
 	datedUntrashedOpenTaskStore.removeTask(id);
 	datedUntrashedDoneTaskStore.removeTask(id);
 	if (datedDoneTask !== undefined) {
-		const openedTask = {
-			...datedDoneTask,
+		datedUntrashedOpenTaskStore.addOrUpdateTask({
+			id: datedDoneTask.id,
+			categoryId: datedDoneTask.categoryId,
+			title: datedDoneTask.title,
+			description: datedDoneTask.description,
 			date: networkCall.result.date,
 			rank: networkCall.result.rank,
-			done: false as const
-		};
-		datedUntrashedOpenTaskStore.addOrUpdateTask(openedTask);
+			done: false
+		});
 	} else {
-		const completedTask = {
-			...task,
+		datedUntrashedDoneTaskStore.addOrUpdateTask({
+			id: task.id,
+			categoryId: task.categoryId,
+			title: task.title,
+			description: task.description,
 			date: networkCall.result.date,
 			rank: networkCall.result.rank,
-			done: true as const
-		};
-		datedUntrashedDoneTaskStore.addOrUpdateTask(completedTask);
+			done: true
+		});
 	}
 }
 
 async function completeTasks(taskIds: number[]): Promise<boolean> {
 	const tasks = taskIds
 		.map((taskId) => {
-			const datedTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.find((task) => task.id === taskId);
+			const datedTask =
+				datedUntrashedOpenTaskStore.todayTasks.find((task) => task.id === taskId) ??
+				datedUntrashedOpenTaskStore.allTasks.find((task) => task.id === taskId);
 			const undatedTask = undatedTaskStore.undatedTasks.find((task) => task.id === taskId);
 			return datedTask ?? undatedTask;
 		})
@@ -329,19 +399,27 @@ async function completeTasks(taskIds: number[]): Promise<boolean> {
 		.map((completedTask) => {
 			const task = tasks.find((task) => task.id === completedTask.id);
 			if (task === undefined) return undefined;
-			return { ...task, date: completedTask.date, rank: completedTask.rank, done: true as const };
+			return {
+				id: task.id,
+				categoryId: task.categoryId,
+				title: task.title,
+				description: task.description,
+				date: completedTask.date,
+				rank: completedTask.rank,
+				done: true as const
+			};
 		})
 		.filter((task) => task !== undefined);
 	if (completedTasks.length !== taskIds.length) return false;
 
 	for (const completedTask of completedTasks) {
-		const previousState = getProgressRelevantTaskState(completedTask.id);
+		const previousState = getCountRelevantTaskState(completedTask.id);
 		const nextState = {
 			date: completedTask.date,
 			done: true,
 			trashed: false
 		};
-		todayProgressStore.applyTaskTransition(previousState, nextState);
+		applyTaskTransition(previousState, nextState);
 	}
 
 	undatedTaskStore.removeTasks(taskIds);
@@ -352,7 +430,11 @@ async function completeTasks(taskIds: number[]): Promise<boolean> {
 
 async function openTasks(taskIds: number[]): Promise<boolean> {
 	const tasks = taskIds
-		.map((taskId) => datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === taskId))
+		.map(
+			(taskId) =>
+				datedUntrashedDoneTaskStore.todayTasks.find((task) => task.id === taskId) ??
+				datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === taskId)
+		)
 		.filter((task) => task !== undefined);
 	if (tasks.length !== taskIds.length) return false;
 
@@ -368,19 +450,27 @@ async function openTasks(taskIds: number[]): Promise<boolean> {
 		.map((openedTask) => {
 			const task = tasks.find((task) => task.id === openedTask.id);
 			if (task === undefined) return undefined;
-			return { ...task, rank: openedTask.rank, done: false as const };
+			return {
+				id: task.id,
+				categoryId: task.categoryId,
+				title: task.title,
+				description: task.description,
+				date: task.date,
+				rank: openedTask.rank,
+				done: false as const
+			};
 		})
 		.filter((task) => task !== undefined);
 	if (openedTasks.length !== taskIds.length) return false;
 
 	for (const openedTask of openedTasks) {
-		const previousState = getProgressRelevantTaskState(openedTask.id);
+		const previousState = getCountRelevantTaskState(openedTask.id);
 		const nextState = {
 			date: openedTask.date,
 			done: false,
 			trashed: false
 		};
-		todayProgressStore.applyTaskTransition(previousState, nextState);
+		applyTaskTransition(previousState, nextState);
 	}
 
 	datedUntrashedDoneTaskStore.removeTasks(taskIds);
@@ -389,8 +479,12 @@ async function openTasks(taskIds: number[]): Promise<boolean> {
 }
 
 async function trashTask(id: number): Promise<void> {
-	const datedTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.find((task) => task.id === id);
-	const completedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === id);
+	const datedTask =
+		datedUntrashedOpenTaskStore.todayTasks.find((task) => task.id === id) ??
+		datedUntrashedOpenTaskStore.allTasks.find((task) => task.id === id);
+	const completedTask =
+		datedUntrashedDoneTaskStore.todayTasks.find((task) => task.id === id) ??
+		datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === id);
 	const undatedTask = undatedTaskStore.undatedTasks.find((task) => task.id === id);
 	const task = datedTask ?? completedTask ?? undatedTask;
 	if (!task) return;
@@ -401,13 +495,13 @@ async function trashTask(id: number): Promise<void> {
 	);
 	if (networkCall.status !== 'success') return;
 
-	const previousState = getProgressRelevantTaskState(id);
+	const previousState = getCountRelevantTaskState(id);
 	const nextState = {
 		date: previousState?.date,
 		done: previousState?.done ?? false,
 		trashed: true
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	undatedTaskStore.removeTask(id);
 	datedUntrashedOpenTaskStore.removeTask(id);
@@ -426,9 +520,13 @@ async function trashTask(id: number): Promise<void> {
 async function trashTasks(taskIds: number[]): Promise<boolean> {
 	const tasks = taskIds
 		.map((taskId) => {
-			const datedOpenTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.find((task) => task.id === taskId);
+			const datedOpenTask =
+				datedUntrashedOpenTaskStore.todayTasks.find((task) => task.id === taskId) ??
+				datedUntrashedOpenTaskStore.allTasks.find((task) => task.id === taskId);
 			const undatedOpenTask = undatedTaskStore.undatedTasks.find((task) => task.id === taskId);
-			const datedDoneTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === taskId);
+			const datedDoneTask =
+				datedUntrashedDoneTaskStore.todayTasks.find((task) => task.id === taskId) ??
+				datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === taskId);
 			return datedOpenTask ?? undatedOpenTask ?? datedDoneTask;
 		})
 		.filter((task) => task !== undefined);
@@ -460,13 +558,13 @@ async function trashTasks(taskIds: number[]): Promise<boolean> {
 	if (trashedTasks.length !== taskIds.length) return false;
 
 	for (const taskId of taskIds) {
-		const previousState = getProgressRelevantTaskState(taskId);
+		const previousState = getCountRelevantTaskState(taskId);
 		const nextState = {
 			date: previousState?.date,
 			done: previousState?.done ?? false,
 			trashed: true
 		};
-		todayProgressStore.applyTaskTransition(previousState, nextState);
+		applyTaskTransition(previousState, nextState);
 	}
 
 	undatedTaskStore.removeTasks(taskIds);
@@ -488,9 +586,8 @@ async function restoreTask(id: number): Promise<void> {
 
 	const previousState = { date: task.date, done: task.done, trashed: true };
 	const nextState = { date: task.date, done: task.done, trashed: false };
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
-	await fetchTrashedTasksExist();
 	trashedTaskStore.removeTask(id);
 	if (task.done && task.date !== undefined) {
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
@@ -524,18 +621,24 @@ async function restoreTask(id: number): Promise<void> {
 	}
 }
 
-async function deleteTrashedTasks(): Promise<void> {
-	if (!trashedTaskStore.trashedTasksExist) return;
-	const networkCall = await jsonDeleteWithoutBodyWithoutResponse('/api/tasks/trashed');
+async function deleteTrashedTask(id: number): Promise<void> {
+	const task = trashedTaskStore.trashedTasks.find((task) => task.id === id);
+	if (!task) return;
+
+	const networkCall = await jsonDeleteWithoutBodyWithoutResponse(`/api/tasks/${id}`);
 	if (networkCall.status !== 'success') return;
 
-	trashedTaskStore.reset();
+	trashedTaskStore.removeTask(id);
 }
 
 async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Promise<void> {
 	const undatedTask = undatedTaskStore.undatedTasks.find((task) => task.id === id);
-	const datedTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.find((task) => task.id === id);
-	const completedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === id);
+	const datedTask =
+		datedUntrashedOpenTaskStore.todayTasks.find((task) => task.id === id) ??
+		datedUntrashedOpenTaskStore.allTasks.find((task) => task.id === id);
+	const completedTask =
+		datedUntrashedDoneTaskStore.todayTasks.find((task) => task.id === id) ??
+		datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === id);
 	const trashedTask = trashedTaskStore.trashedTasks.find((task) => task.id === id);
 	const task = undatedTask ?? datedTask ?? completedTask ?? trashedTask;
 	if (!task) return;
@@ -547,59 +650,87 @@ async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Pro
 	);
 	if (networkCall.status === 'failed') return;
 
-	const previousState = getProgressRelevantTaskState(id);
+	const previousState = getCountRelevantTaskState(id);
 	const nextState = {
 		date: request.date,
 		done: request.done,
 		trashed: request.trashed
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	if (request.trashed && completedTask !== undefined) {
 		datedUntrashedDoneTaskStore.removeTask(id);
-		trashedTaskStore.addOrUpdateTask({ ...completedTask, rank: networkCall.result.rank });
+		trashedTaskStore.addOrUpdateTask({
+			id: completedTask.id,
+			categoryId: completedTask.categoryId,
+			title: completedTask.title,
+			description: completedTask.description,
+			date: completedTask.date,
+			done: true,
+			rank: networkCall.result.rank
+		});
 		return;
 	}
 	if (request.trashed && trashedTask !== undefined) {
-		trashedTaskStore.addOrUpdateTask({ ...trashedTask, rank: networkCall.result.rank });
+		trashedTaskStore.addOrUpdateTask({
+			id: trashedTask.id,
+			categoryId: trashedTask.categoryId,
+			title: trashedTask.title,
+			description: trashedTask.description,
+			date: trashedTask.date,
+			done: trashedTask.done,
+			rank: networkCall.result.rank
+		});
 		return;
 	}
 	if (!request.trashed && trashedTask !== undefined && request.date !== undefined) {
-		await fetchTrashedTasksExist();
 		trashedTaskStore.removeTask(id);
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
-			...trashedTask,
+			id: trashedTask.id,
+			categoryId: trashedTask.categoryId,
+			title: trashedTask.title,
+			description: trashedTask.description,
 			date: request.date,
-			done: true,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: true
 		});
 		return;
 	}
 	if (!request.trashed && request.done && datedTask !== undefined && request.date !== undefined) {
 		datedUntrashedOpenTaskStore.removeTask(id);
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
-			...datedTask,
+			id: datedTask.id,
+			categoryId: datedTask.categoryId,
+			title: datedTask.title,
+			description: datedTask.description,
 			date: request.date,
-			done: true,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: true
 		});
 		return;
 	}
 	if (!request.trashed && !request.done && completedTask !== undefined && request.date !== undefined) {
 		datedUntrashedDoneTaskStore.removeTask(id);
 		datedUntrashedOpenTaskStore.addOrUpdateTask({
-			...completedTask,
+			id: completedTask.id,
+			categoryId: completedTask.categoryId,
+			title: completedTask.title,
+			description: completedTask.description,
 			date: request.date,
-			done: false,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: false
 		});
 		return;
 	}
 	if (completedTask !== undefined && request.date !== undefined) {
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
-			...completedTask,
+			id: completedTask.id,
+			categoryId: completedTask.categoryId,
+			title: completedTask.title,
+			description: completedTask.description,
 			date: request.date,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: true
 		});
 		return;
 	}
@@ -610,13 +741,23 @@ async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Pro
 	datedUntrashedOpenTaskStore.removeTask(id);
 	if (request.date) {
 		datedUntrashedOpenTaskStore.addOrUpdateTask({
-			...openTask,
+			id: openTask.id,
+			categoryId: openTask.categoryId,
+			title: openTask.title,
+			description: openTask.description,
 			date: request.date,
 			rank: networkCall.result.rank,
 			done: false
 		});
 	} else {
-		undatedTaskStore.addOrUpdateTask({ ...openTask, rank: networkCall.result.rank });
+		undatedTaskStore.addOrUpdateTask({
+			id: openTask.id,
+			categoryId: openTask.categoryId,
+			title: openTask.title,
+			description: openTask.description,
+			rank: networkCall.result.rank,
+			done: false
+		});
 	}
 }
 
@@ -625,10 +766,10 @@ export const taskService = {
 	fetchUndatedTasks,
 	fetchDatedUntrashedOpenTodayTasks,
 	fetchDatedUntrashedDoneTodayTasks,
-	fetchDatedUntrashedOpenNonTodayTasks,
+	fetchDatedUntrashedOpenTasks,
 	fetchTrashedTasks,
-	fetchTrashedTasksExist,
 	fetchTodayProgress,
+	fetchSchedulingState,
 	createTask,
 	updateTask,
 	toggleTaskDone,
@@ -637,6 +778,6 @@ export const taskService = {
 	trashTask,
 	trashTasks,
 	restoreTask,
-	deleteTrashedTasks,
+	deleteTrashedTask,
 	dragAndDropTask
 };

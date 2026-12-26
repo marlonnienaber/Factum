@@ -1,5 +1,5 @@
 import { themeStore } from '$lib/stores/theme-store.svelte';
-import { themeSchema, type Theme } from '$lib/types/persists/theme';
+import { themeSchema, type Theme } from '$lib/types/other/theme';
 import { toast } from 'svelte-sonner';
 
 const THEME_STORAGE_KEY = 'theme';

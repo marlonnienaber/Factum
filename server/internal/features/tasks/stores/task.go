@@ -25,7 +25,6 @@ var (
 	ErrCategoryNotFound      = errors.New("no category exists for the given id")
 	ErrTaskNotFound          = errors.New("no task exists for the given id and user id")
 	ErrTaskRankAlreadyExists = errors.New("task rank already exists in the target task list")
-	ErrNoTrashedTasks        = errors.New("no trashed tasks exist for the given user id")
 )
 
 type TaskStore struct {
@@ -36,25 +35,6 @@ func NewTaskStore(db *sqlx.DB) *TaskStore {
 	return &TaskStore{
 		db: db,
 	}
-}
-
-func (store *TaskStore) DoTrashedTasksExist(ctx context.Context, userId int64) (bool, error) {
-	errorTraceMessage := "checking whether trashed tasks exist failed"
-
-	var trashedTasksExist bool
-	err := store.db.GetContext(ctx, &trashedTasksExist, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM tasks
-			WHERE user_id = $1
-			  AND trashed = TRUE
-		)
-	`, userId)
-	if err != nil {
-		return false, fmt.Errorf("%s: %w", errorTraceMessage, err)
-	}
-
-	return trashedTasksExist, nil
 }
 
 func (store *TaskStore) GetTodayProgress(ctx context.Context, userId int64, today shared.Date) (*transport.GetTodayProgressResponse, error) {
@@ -76,14 +56,34 @@ func (store *TaskStore) GetTodayProgress(ctx context.Context, userId int64, toda
 	return &response, nil
 }
 
-func (store *TaskStore) DeleteTrashedTasks(ctx context.Context, userId int64) error {
-	errorTraceMessage := "deleting trashed tasks failed"
+func (store *TaskStore) GetSchedulingState(ctx context.Context, userId int64) (*transport.GetSchedulingStateResponse, error) {
+	errorTraceMessage := "retrieving task scheduling state failed"
 
-	result, err := store.db.ExecContext(ctx, `
-		DELETE FROM tasks
+	var response transport.GetSchedulingStateResponse
+	err := store.db.GetContext(ctx, &response, `
+		SELECT COUNT(*) FILTER (WHERE date IS NOT NULL) AS scheduled_task_count,
+		       COUNT(*) FILTER (WHERE date IS NULL) AS pending_task_count
+		FROM tasks
 		WHERE user_id = $1
-		  AND trashed = TRUE
+		  AND done = FALSE
+		  AND trashed = FALSE
 	`, userId)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	return &response, nil
+}
+
+func (store *TaskStore) DeleteTrashedTask(ctx context.Context, transaction *sqlx.Tx, userId int64, taskId int64) error {
+	errorTraceMessage := "deleting trashed task failed"
+
+	result, err := transaction.ExecContext(ctx, `
+		DELETE FROM tasks
+		WHERE id = $1
+		  AND user_id = $2
+		  AND trashed = TRUE
+	`, taskId, userId)
 	if err != nil {
 		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
@@ -92,7 +92,7 @@ func (store *TaskStore) DeleteTrashedTasks(ctx context.Context, userId int64) er
 		return fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	if rowsAffected == 0 {
-		return ErrNoTrashedTasks
+		return ErrTaskNotFound
 	}
 
 	return nil
@@ -686,7 +686,7 @@ func (store *TaskStore) InsertTask(
 	return &task, nil
 }
 
-func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, userId int64, rank *string) (*transport.GetUndatedTasksResponse, error) {
+func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, userId int64, categoryIds []int64, rank *string) (*transport.GetUndatedTasksResponse, error) {
 	errorTraceMessage := "retrieving undated untrashed undone tasks failed"
 
 	tasks := make([]transport.UndatedTaskResponse, 0, tasksBatchSize+1)
@@ -698,13 +698,14 @@ func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, user
 		       rank
 		FROM tasks
 		WHERE user_id = $1
+		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
 		  AND date IS NULL
 		  AND trashed = FALSE
 		  AND done = FALSE
-		  AND ($2::TEXT IS NULL OR rank > $2)
+		  AND ($3::TEXT IS NULL OR rank > $3)
 		ORDER BY rank ASC
-		LIMIT $3
-	`, userId, rank, tasksBatchSize+1)
+		LIMIT $4
+	`, userId, pq.Array(categoryIds), rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
@@ -720,7 +721,6 @@ func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, user
 func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 	ctx context.Context,
 	userId int64,
-	categoryIds []int64,
 	today shared.Date,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
@@ -736,14 +736,13 @@ func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 		       rank
 		FROM tasks
 		WHERE user_id = $1
-		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
-		  AND date = $3
+		  AND date = $2
 		  AND trashed = FALSE
 		  AND done = FALSE
-		  AND ($4::TEXT IS NULL OR rank > $4)
+		  AND ($3::TEXT IS NULL OR rank > $3)
 		ORDER BY rank ASC
-		LIMIT $5
-	`, userId, pq.Array(categoryIds), today, rank, tasksBatchSize+1)
+		LIMIT $4
+	`, userId, today, rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
@@ -759,7 +758,6 @@ func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 	ctx context.Context,
 	userId int64,
-	categoryIds []int64,
 	today shared.Date,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
@@ -775,14 +773,13 @@ func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 		       rank
 		FROM tasks
 		WHERE user_id = $1
-		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
-		  AND date = $3
+		  AND date = $2
 		  AND trashed = FALSE
 		  AND done = TRUE
-		  AND ($4::TEXT IS NULL OR rank > $4)
+		  AND ($3::TEXT IS NULL OR rank > $3)
 		ORDER BY rank ASC
-		LIMIT $5
-	`, userId, pq.Array(categoryIds), today, rank, tasksBatchSize+1)
+		LIMIT $4
+	`, userId, today, rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
@@ -795,14 +792,14 @@ func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 	return &transport.GetDatedUntrashedTasksResponse{Tasks: tasks, HasMore: hasMore}, nil
 }
 
-func (store *TaskStore) GetDatedUntrashedOpenNonTodayTasks(
+func (store *TaskStore) GetDatedUntrashedOpenTasks(
 	ctx context.Context,
 	userId int64,
-	today shared.Date,
+	categoryIds []int64,
 	date *time.Time,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
-	errorTraceMessage := "retrieving dated untrashed open non-today tasks failed"
+	errorTraceMessage := "retrieving dated untrashed open tasks failed"
 
 	tasks := make([]transport.DatedUntrashedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -814,8 +811,8 @@ func (store *TaskStore) GetDatedUntrashedOpenNonTodayTasks(
 		       rank
 		FROM tasks
 		WHERE user_id = $1
+		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
 		  AND date IS NOT NULL
-		  AND date <> $2
 		  AND trashed = FALSE
 		  AND done = FALSE
 		  AND (
@@ -831,7 +828,7 @@ func (store *TaskStore) GetDatedUntrashedOpenNonTodayTasks(
 		  )
 		ORDER BY date ASC, rank ASC
 		LIMIT $5
-	`, userId, today, date, rank, tasksBatchSize+1)
+	`, userId, pq.Array(categoryIds), date, rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}

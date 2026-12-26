@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -17,11 +18,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksUnauthenticated(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
 	app := sut.App
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open-non-today", nil)
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open", nil)
 
 	support.AssertErrorResponse(
 		t,
@@ -32,7 +33,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksUnauthenticated(t *testing.T) {
 	)
 }
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksInvalidDateProvided(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksInvalidDateProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
 	app := sut.App
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
@@ -42,7 +43,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksInvalidDateProvided(t *testing.T
 		t,
 		app,
 		http.MethodGet,
-		"/api/tasks/dated-untrashed-open-non-today?"+url.Values{
+		"/api/tasks/dated-untrashed-open?"+url.Values{
 			"date": {"invalid"},
 			"rank": {"a0"},
 		}.Encode(),
@@ -59,7 +60,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksInvalidDateProvided(t *testing.T
 	)
 }
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksInvalidRankProvided(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksInvalidRankProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
 	app := sut.App
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
@@ -69,7 +70,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksInvalidRankProvided(t *testing.T
 		t,
 		app,
 		http.MethodGet,
-		"/api/tasks/dated-untrashed-open-non-today?"+url.Values{
+		"/api/tasks/dated-untrashed-open?"+url.Values{
 			"date": {"2026-03-25"},
 			"rank": {"!"},
 		}.Encode(),
@@ -86,7 +87,77 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksInvalidRankProvided(t *testing.T
 	)
 }
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksDateWithoutRank(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksEmptyCategoryIdProvided(t *testing.T) {
+	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
+	app := sut.App
+	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
+	cookies := signUpResp.Result().Cookies()
+
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {""}}.Encode(), nil, cookies...)
+
+	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
+}
+
+func TestTasksGetDatedUntrashedOpenTasksNonIntegerCategoryIdProvided(t *testing.T) {
+	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
+	app := sut.App
+	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
+	cookies := signUpResp.Result().Cookies()
+
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"invalid"}}.Encode(), nil, cookies...)
+
+	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
+}
+
+func TestTasksGetDatedUntrashedOpenTasksZeroCategoryIdProvided(t *testing.T) {
+	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
+	app := sut.App
+	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
+	cookies := signUpResp.Result().Cookies()
+
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"0"}}.Encode(), nil, cookies...)
+
+	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
+}
+
+func TestTasksGetDatedUntrashedOpenTasksNegativeCategoryIdProvided(t *testing.T) {
+	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
+	app := sut.App
+	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
+	cookies := signUpResp.Result().Cookies()
+
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"-1"}}.Encode(), nil, cookies...)
+
+	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
+}
+
+func TestTasksGetDatedUntrashedOpenTasksDuplicateCategoryIdsProvided(t *testing.T) {
+	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
+	app := sut.App
+	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
+	cookies := signUpResp.Result().Cookies()
+
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"1", "1"}}.Encode(), nil, cookies...)
+
+	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
+}
+
+func TestTasksGetDatedUntrashedOpenTasksTooManyCategoryIdsProvided(t *testing.T) {
+	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
+	app := sut.App
+	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
+	cookies := signUpResp.Result().Cookies()
+
+	categoryIds := make([]string, 31)
+	for index := range categoryIds {
+		categoryIds[index] = strconv.Itoa(index + 1)
+	}
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": categoryIds}.Encode(), nil, cookies...)
+
+	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
+}
+
+func TestTasksGetDatedUntrashedOpenTasksDateWithoutRank(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
 	app := sut.App
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
@@ -96,7 +167,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksDateWithoutRank(t *testing.T) {
 		t,
 		app,
 		http.MethodGet,
-		"/api/tasks/dated-untrashed-open-non-today?"+url.Values{"date": {"2026-03-25"}}.Encode(),
+		"/api/tasks/dated-untrashed-open?"+url.Values{"date": {"2026-03-25"}}.Encode(),
 		nil,
 		cookies...,
 	)
@@ -110,7 +181,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksDateWithoutRank(t *testing.T) {
 	)
 }
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksRankWithoutDate(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksRankWithoutDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
 	app := sut.App
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
@@ -120,7 +191,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksRankWithoutDate(t *testing.T) {
 		t,
 		app,
 		http.MethodGet,
-		"/api/tasks/dated-untrashed-open-non-today?"+url.Values{"rank": {"a0"}}.Encode(),
+		"/api/tasks/dated-untrashed-open?"+url.Values{"rank": {"a0"}}.Encode(),
 		nil,
 		cookies...,
 	)
@@ -134,7 +205,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksRankWithoutDate(t *testing.T) {
 	)
 }
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksWithoutCursor(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksWithoutCursor(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
 	app := sut.App
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
@@ -150,13 +221,13 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksWithoutCursor(t *testing.T) {
 	futureDate := shared.NewDate(today.AddDate(0, 0, 1))
 	pastTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	futureTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
-	expectedTasks := append(pastTasks, futureTasks...)
-	support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, today, cookies...)
+	todayTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, today, cookies...)
+	expectedTasks := append(append(pastTasks, todayTasks...), futureTasks...)
 	support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
 	support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open-non-today", nil, cookies...)
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetDatedUntrashedTasksResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -165,7 +236,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksWithoutCursor(t *testing.T) {
 	assert.False(t, respBody.HasMore, "unexpected additional page")
 }
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksWithCursor(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksWithCursor(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
 	app := sut.App
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
@@ -181,9 +252,9 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksWithCursor(t *testing.T) {
 	futureDate := shared.NewDate(today.AddDate(0, 0, 1))
 	pastTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	futureTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
+	todayTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, today, cookies...)
 	cursor := pastTasks[0]
-	expectedTasks := append(pastTasks[1:], futureTasks...)
-	support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, today, cookies...)
+	expectedTasks := append(append(pastTasks[1:], todayTasks...), futureTasks...)
 	support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
 	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
 	support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
@@ -192,7 +263,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksWithCursor(t *testing.T) {
 		t,
 		app,
 		http.MethodGet,
-		"/api/tasks/dated-untrashed-open-non-today?"+url.Values{
+		"/api/tasks/dated-untrashed-open?"+url.Values{
 			"date": {cursor.Date.Format(time.DateOnly)},
 			"rank": {cursor.Rank},
 		}.Encode(),
@@ -207,7 +278,55 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksWithCursor(t *testing.T) {
 	assert.False(t, respBody.HasMore, "unexpected additional page")
 }
 
-func TestTasksGetDatedUntrashedOpenNonTodayTasksHasMore(t *testing.T) {
+func TestTasksGetDatedUntrashedOpenTasksFiltersByCategoryIds(t *testing.T) {
+	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
+	app := sut.App
+	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
+	cookies := signUpResp.Result().Cookies()
+
+	firstCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	require.Equal(t, http.StatusCreated, firstCategoryResp.Code)
+	var firstCategory categoriesTransport.CreateCategoryResponse
+	require.NoError(t, json.NewDecoder(firstCategoryResp.Body).Decode(&firstCategory), "failed to decode first category response")
+
+	secondCategoryResp := support.MakeCreateCategoryRequest(t, app, "Personal", "#22c55e", cookies...)
+	require.Equal(t, http.StatusCreated, secondCategoryResp.Code)
+	var secondCategory categoriesTransport.CreateCategoryResponse
+	require.NoError(t, json.NewDecoder(secondCategoryResp.Body).Decode(&secondCategory), "failed to decode second category response")
+
+	thirdCategoryResp := support.MakeCreateCategoryRequest(t, app, "Errands", "#ef4444", cookies...)
+	require.Equal(t, http.StatusCreated, thirdCategoryResp.Code)
+	var thirdCategory categoriesTransport.CreateCategoryResponse
+	require.NoError(t, json.NewDecoder(thirdCategoryResp.Body).Decode(&thirdCategory), "failed to decode third category response")
+
+	today := shared.NewDate(time.Now())
+	firstCategoryTasks := support.PrepareOpenDatedUntrashedTasks(t, app, firstCategory.Id, today, cookies...)
+	secondCategoryTasks := support.PrepareOpenDatedUntrashedTasks(t, app, secondCategory.Id, today, cookies...)
+	expectedTasks := append(secondCategoryTasks, firstCategoryTasks...)
+	support.PrepareOpenDatedUntrashedTasks(t, app, thirdCategory.Id, today, cookies...)
+
+	resp := support.MakeJsonRequest(
+		t,
+		app,
+		http.MethodGet,
+		"/api/tasks/dated-untrashed-open?"+url.Values{
+			"categoryId": {
+				strconv.FormatInt(firstCategory.Id, 10),
+				strconv.FormatInt(secondCategory.Id, 10),
+			},
+		}.Encode(),
+		nil,
+		cookies...,
+	)
+	require.Equal(t, http.StatusOK, resp.Code)
+	var respBody tasksTransport.GetDatedUntrashedTasksResponse
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
+
+	assert.Equal(t, expectedTasks, respBody.Tasks, "unexpected tasks")
+	assert.False(t, respBody.HasMore, "unexpected additional page")
+}
+
+func TestTasksGetDatedUntrashedOpenTasksHasMore(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
 	app := sut.App
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
@@ -239,7 +358,7 @@ func TestTasksGetDatedUntrashedOpenNonTodayTasksHasMore(t *testing.T) {
 	slices.Reverse(expectedTasks)
 	expectedTasks = expectedTasks[:taskBatchSize]
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open-non-today", nil, cookies...)
+	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetDatedUntrashedTasksResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")

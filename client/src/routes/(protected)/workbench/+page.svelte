@@ -1,12 +1,10 @@
 <script lang="ts">
-	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
-	import ProgressBar from '$lib/components/shared/progress-bar.svelte';
+	import ProgressGauge from '$lib/components/shared/progress-gauge.svelte';
 	import Task from '$lib/components/taskDisplay/task.svelte';
 	import { taskService } from '$lib/services/task-service.svelte';
-	import { categoryStore } from '$lib/stores/category-store.svelte';
 	import { datedUntrashedDoneTaskStore } from '$lib/stores/dated-untrashed-done-task-store.svelte';
 	import { datedUntrashedOpenTaskStore } from '$lib/stores/dated-untrashed-open-task-store.svelte';
 	import { todayProgressStore } from '$lib/stores/today-progress-store.svelte';
@@ -14,11 +12,11 @@
 	import type { DatedUntrashedOpenTaskResponse } from '$lib/types/responses/dated-untrashed-open-task-response';
 	import type { CreateTaskRequest } from '$lib/types/requests/create-task-request';
 	import type { TaskDragAndDropRequest } from '$lib/types/requests/task-drag-and-drop-request';
+	import { padToEqualDigitCount } from '$lib/utils/numbers';
 	import { getLocalTimeZone, today } from '@internationalized/date';
 	import {
 		CalendarChevronsRight,
 		Dna,
-		Ghost,
 		MousePointer2,
 		PencilSparkles,
 		Plus,
@@ -43,19 +41,20 @@
 	let dragging = $state(false);
 	let selectionEnabled = $state(false);
 	let selectedTaskIds = $state<number[]>([]);
-	let unselectedCategoryIds = $state<number[]>([]);
-	let openTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks]);
-	let doneTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedDoneTaskStore.datedUntrashedDoneTasks]);
+	let openTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedOpenTaskStore.todayTasks]);
+	let doneTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedDoneTaskStore.todayTasks]);
 	const allSelectedTasksOpen = $derived(areAllSelectedTasksOpen());
 	const allSelectedTasksDone = $derived(areAllSelectedTasksDone());
 	const batchSizeExceeded = $derived(selectedTaskIds.length > maximumBatchSize);
 	const totalTaskCount = $derived(todayProgressStore.openTaskCount + todayProgressStore.doneTaskCount);
+	const paddedOpenTaskCount = $derived(padToEqualDigitCount(todayProgressStore.openTaskCount, todayProgressStore.doneTaskCount));
+	const paddedDoneTaskCount = $derived(padToEqualDigitCount(todayProgressStore.doneTaskCount, todayProgressStore.openTaskCount));
 	const completionPercentage = $derived(getCompletionPercentage());
 
 	$effect.pre(() => {
 		if (dragging) return;
-		openTaskDragItems = [...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks];
-		doneTaskDragItems = [...datedUntrashedDoneTaskStore.datedUntrashedDoneTasks];
+		openTaskDragItems = [...datedUntrashedOpenTaskStore.todayTasks];
+		doneTaskDragItems = [...datedUntrashedDoneTaskStore.todayTasks];
 	});
 
 	function handleConsider(event: CustomEvent<DndEvent<TaskDragItem>>, done: boolean): void {
@@ -70,8 +69,8 @@
 		const taskDragItemId = Number(event.detail.info.id);
 		const wasTaskDragItemDroppedIntoZone = event.detail.info.trigger === TRIGGERS.DROPPED_INTO_ZONE;
 		const taskExists =
-			datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.some((task) => task.id === taskDragItemId) ||
-			datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.some((task) => task.id === taskDragItemId);
+			datedUntrashedOpenTaskStore.todayTasks.some((task) => task.id === taskDragItemId) ||
+			datedUntrashedDoneTaskStore.todayTasks.some((task) => task.id === taskDragItemId);
 		if (wasTaskDragItemDroppedIntoZone && taskExists) {
 			const taskDragItemIndex = taskDragItems.findIndex((task) => task.id === taskDragItemId);
 			const request: TaskDragAndDropRequest = {
@@ -175,42 +174,24 @@
 		}
 	}
 
-	function handleCategorySelectionChange(nextUnselectedCategoryIds: number[]): void {
-		unselectedCategoryIds = nextUnselectedCategoryIds;
-		const selectedCategoryIds = getSelectedCategoryIds();
-		if (selectedCategoryIds.length === 0) {
-			datedUntrashedOpenTaskStore.clearTodayPages();
-			datedUntrashedDoneTaskStore.reset();
-		} else {
-			void taskService.fetchDatedUntrashedOpenTodayTasks(undefined, selectedCategoryIds);
-			void taskService.fetchDatedUntrashedDoneTodayTasks(undefined, selectedCategoryIds);
-		}
-	}
-
-	function getSelectedCategoryIds(): number[] {
-		return categoryStore.categories
-			.filter((category) => !unselectedCategoryIds.includes(category.id))
-			.map((category) => category.id);
-	}
-
 	function loadMoreOpenTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.at(-1);
+		const lastLoadedTask = datedUntrashedOpenTaskStore.todayTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
-			return taskService.fetchDatedUntrashedOpenTodayTasks(lastLoadedTask.rank, getSelectedCategoryIds());
+			return taskService.fetchDatedUntrashedOpenTodayTasks(lastLoadedTask.rank);
 		}
 	}
 
 	function loadMoreDoneTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.at(-1);
+		const lastLoadedTask = datedUntrashedDoneTaskStore.todayTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
-			return taskService.fetchDatedUntrashedDoneTodayTasks(lastLoadedTask.rank, getSelectedCategoryIds());
+			return taskService.fetchDatedUntrashedDoneTodayTasks(lastLoadedTask.rank);
 		}
 	}
 
 	function areAllSelectedTasksOpen(): boolean {
 		const atLeastOneTaskSelected = selectedTaskIds.length > 0;
 		const everySelectedTaskIsOpen = selectedTaskIds.every((taskId) =>
-			datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.some((task) => task.id === taskId)
+			datedUntrashedOpenTaskStore.todayTasks.some((task) => task.id === taskId)
 		);
 		return atLeastOneTaskSelected && everySelectedTaskIsOpen;
 	}
@@ -218,7 +199,7 @@
 	function areAllSelectedTasksDone(): boolean {
 		const atLeastOneTaskSelected = selectedTaskIds.length > 0;
 		const everySelectedTaskIsDone = selectedTaskIds.every((taskId) =>
-			datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.some((task) => task.id === taskId)
+			datedUntrashedDoneTaskStore.todayTasks.some((task) => task.id === taskId)
 		);
 		return atLeastOneTaskSelected && everySelectedTaskIsDone;
 	}
@@ -262,39 +243,27 @@
 				</Button>
 			{/if}
 		</div>
-		<section class="category-selection-section">
-			<h1>Category Filter</h1>
-			<div class="category-filter-container">
-				{#if categoryStore.categories.length === 0}
-					<div class="no-categories">
-						<Ghost size={40} aria-hidden="true" />
-						<span>No Categories Available</span>
-					</div>
-				{:else}
-					<CategoryFilter {unselectedCategoryIds} onSelectionChange={handleCategorySelectionChange} />
-				{/if}
+		<section class="completion-section">
+			<h1>Progress</h1>
+			<div class="completion-content">
+				<ProgressGauge
+					percentage={completionPercentage}
+					label="Today's task completion"
+					valueText={`${completionPercentage}% (${todayProgressStore.doneTaskCount} of ${totalTaskCount} tasks done)`}
+				/>
 			</div>
 		</section>
 		<section class="progress-section">
-			<h1>Progress</h1>
+			<h1>Counts</h1>
 			<div class="progress-content">
-				<div class="progress-counts">
-					<div class="progress-count">
-						<span class="progress-count-value">{todayProgressStore.openTaskCount}</span>
-						<span class="progress-count-label">open</span>
-					</div>
-					<div class="progress-count-divider"></div>
-					<div class="progress-count">
-						<span class="progress-count-value">{todayProgressStore.doneTaskCount}</span>
-						<span class="progress-count-label">done</span>
-					</div>
+				<div class="progress-count">
+					<span class="progress-count-value">{paddedOpenTaskCount}</span>
+					<span class="progress-count-label">open</span>
 				</div>
-				<div class="progress-bar-wrapper">
-					<ProgressBar
-						percentage={completionPercentage}
-						label="Today's task completion"
-						valueText={`${completionPercentage}% (${todayProgressStore.doneTaskCount} of ${totalTaskCount} tasks done)`}
-					/>
+				<div class="progress-count-divider"></div>
+				<div class="progress-count">
+					<span class="progress-count-value">{paddedDoneTaskCount}</span>
+					<span class="progress-count-label">done</span>
 				</div>
 			</div>
 		</section>
@@ -332,7 +301,11 @@
 	</section>
 	<section class="done-tasks-section">
 		<h1>Done</h1>
-		<InfiniteScrollContainer hasMore={datedUntrashedDoneTaskStore.hasMore} disabled={dragging} loadMore={loadMoreDoneTasks}>
+		<InfiniteScrollContainer
+			hasMore={datedUntrashedDoneTaskStore.todayTasksHasMore}
+			disabled={dragging}
+			loadMore={loadMoreDoneTasks}
+		>
 			<div
 				class="task-item-drop-zone"
 				aria-label="Done tasks"
@@ -412,7 +385,7 @@
 				}
 			}
 
-			.category-selection-section {
+			.completion-section {
 				display: grid;
 				grid-template-rows: auto minmax(0, 1fr);
 				min-height: 0;
@@ -422,24 +395,11 @@
 				border: 1px solid var(--border);
 				border-radius: 0.75rem;
 
-				.category-filter-container {
-					display: flex;
-					align-items: safe center;
-					justify-content: center;
+				.completion-content {
+					align-self: center;
+					justify-self: center;
+					width: min(16rem, calc(100% - 2rem));
 					min-height: 0;
-
-					.no-categories {
-						display: flex;
-						flex-direction: column;
-						align-items: center;
-						gap: 0.75rem;
-						color: var(--text);
-						font-size: 0.875rem;
-
-						span {
-							color: var(--text-subtle);
-						}
-					}
 				}
 			}
 
@@ -454,53 +414,40 @@
 				border-radius: 0.75rem;
 
 				.progress-content {
-					display: flex;
-					flex-direction: column;
-					justify-content: center;
-					gap: 1.5rem;
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+					align-items: center;
+					align-self: center;
 					justify-self: center;
-					width: min(19rem, 100%);
+					column-gap: 3rem;
+					width: min(20rem, calc(100% - 2rem));
 					min-height: 0;
 
-					.progress-counts {
-						display: grid;
-						grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+					.progress-count {
+						display: flex;
+						flex-direction: column;
 						align-items: center;
-						align-self: center;
-						column-gap: 3rem;
-						width: calc(100% - 2rem);
-						min-height: 0;
+						justify-content: center;
+						gap: 0.5rem;
 
-						.progress-count {
-							display: flex;
-							flex-direction: column;
-							align-items: center;
-							justify-content: center;
-							gap: 0.5rem;
-
-							.progress-count-value {
-								font-size: clamp(4.5rem, 12vh, 8rem);
-								font-weight: 500;
-								line-height: 0.85;
-							}
-
-							.progress-count-label {
-								color: var(--text-subtle);
-								font-size: 1rem;
-								font-weight: 600;
-							}
+						.progress-count-value {
+							font-size: clamp(5.5rem, 15vh, 10rem);
+							font-weight: 500;
+							font-variant-numeric: tabular-nums;
+							line-height: 0.85;
 						}
 
-						.progress-count-divider {
-							width: 1px;
-							height: 70%;
-							background: var(--border);
+						.progress-count-label {
+							color: var(--text-subtle);
+							font-size: 1rem;
+							font-weight: 600;
 						}
 					}
 
-					.progress-bar-wrapper {
-						align-self: center;
-						width: 100%;
+					.progress-count-divider {
+						width: 1px;
+						height: 70%;
+						background: var(--border);
 					}
 				}
 			}

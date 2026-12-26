@@ -57,8 +57,8 @@ describe('workbench page tests', () => {
 
 	describe('has no more tasks scenario', () => {
 		beforeEach(() => {
-			datedUntrashedOpenTaskStore.addTodayPage(testData.openPartition.tasks, false);
-			datedUntrashedDoneTaskStore.addPage(testData.donePartition.tasks, false);
+			datedUntrashedOpenTaskStore.addTodayTasksPage(testData.openPartition.tasks, false);
+			datedUntrashedDoneTaskStore.addTodayTasksPage(testData.donePartition.tasks, false);
 		});
 
 		describe('task batch operations', () => {
@@ -88,8 +88,8 @@ describe('workbench page tests', () => {
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
 				for (const task of tasks) expectTaskNotToBePresent(page, task.title);
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toHaveLength(1);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toHaveLength(2);
+				expect(datedUntrashedOpenTaskStore.todayTasks).toHaveLength(1);
+				expect(datedUntrashedDoneTaskStore.todayTasks).toHaveLength(2);
 				expect(trashedTaskStore.trashedTasks).toHaveLength(3);
 				const selectTasksButton = page.getByRole('button', { name: 'Select Tasks' });
 				expect(selectTasksButton).toBeInTheDocument();
@@ -120,8 +120,8 @@ describe('workbench page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toHaveLength(0);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toHaveLength(6);
+				expect(datedUntrashedOpenTaskStore.todayTasks).toHaveLength(0);
+				expect(datedUntrashedDoneTaskStore.todayTasks).toHaveLength(6);
 				const selectTasksButton = page.getByRole('button', { name: 'Select Tasks' });
 				expect(selectTasksButton).toBeInTheDocument();
 			});
@@ -147,8 +147,8 @@ describe('workbench page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toHaveLength(6);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toHaveLength(0);
+				expect(datedUntrashedOpenTaskStore.todayTasks).toHaveLength(6);
+				expect(datedUntrashedDoneTaskStore.todayTasks).toHaveLength(0);
 				const selectTasksButton = page.getByRole('button', { name: 'Select Tasks' });
 				expect(selectTasksButton).toBeInTheDocument();
 			});
@@ -506,8 +506,8 @@ describe('workbench page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).not.toContainEqual(task);
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks).toContainEqual({
+				expect(datedUntrashedOpenTaskStore.todayTasks).not.toContainEqual(task);
+				expect(datedUntrashedOpenTaskStore.allTasks).toContainEqual({
 					...task,
 					date: tomorrowDate,
 					rank: postponedTaskRank
@@ -543,7 +543,7 @@ describe('workbench page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks).toContainEqual({
+				expect(datedUntrashedOpenTaskStore.allTasks).toContainEqual({
 					id: clonedTaskId,
 					categoryId: task.categoryId,
 					title: task.title,
@@ -598,30 +598,6 @@ describe('workbench page tests', () => {
 					expectTaskNotToBePresent(page, task.title);
 					expect(trashedTaskStore.trashedTasks).toContainEqual({ ...task, rank: trashedTaskRank });
 				});
-			});
-		});
-
-		describe('filtering', () => {
-			it('applies category filter', async () => {
-				const openTasks = [testData.openPartition.secondTask, testData.openPartition.thirdTask];
-				const doneTasks = [testData.donePartition.thirdTask];
-				mockFilterResponses(openTasks, doneTasks);
-
-				const page = render(Page);
-				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
-				await userEvent.click(excludePersonalButtons[0]!);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-				expectRequestUrl(fetchMock, '/api/tasks/dated-untrashed-open-today?categoryId=8');
-				expectRequestMethod(fetchMock, 'GET');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expectRequestUrl(fetchMock, '/api/tasks/dated-untrashed-done-today?categoryId=8', 1);
-				expectRequestMethod(fetchMock, 'GET', 1);
-				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
-				expectRequestBody(fetchMock, undefined, 1);
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toEqual(openTasks);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toEqual(doneTasks);
 			});
 		});
 
@@ -1000,6 +976,19 @@ describe('workbench page tests', () => {
 				expectProgressInformation(page, expectedOpenTaskCount, expectedDoneTaskCount, expectedCompletionPercentage);
 			});
 
+			it('pads the shorter count with leading zeros to the digit count of the longer count', () => {
+				todayProgressStore.setProgress({ openTaskCount: 7, doneTaskCount: 120 });
+
+				const page = render(Page);
+
+				const progressSection = getTaskColumn(page, 'Counts');
+				const progressSectionContent = within(progressSection);
+				const openTaskCountContainer = progressSectionContent.getByText('open').parentElement;
+				const doneTaskCountContainer = progressSectionContent.getByText('done').parentElement;
+				expect(openTaskCountContainer).toHaveTextContent('007 open');
+				expect(doneTaskCountContainer).toHaveTextContent('120 done');
+			});
+
 			it('reacts correctly to completion by checkbox', async () => {
 				const task = testData.openPartition.firstTask;
 				const completedTaskRank = generateKeyBetween(testData.donePartition.thirdTask.rank, undefined);
@@ -1120,12 +1109,12 @@ describe('workbench page tests', () => {
 
 	describe('has more tasks scenario', () => {
 		beforeEach(() => {
-			datedUntrashedOpenTaskStore.addTodayPage(testData.openPartition.tasks, true);
-			datedUntrashedDoneTaskStore.addPage(testData.donePartition.tasks, true);
+			datedUntrashedOpenTaskStore.addTodayTasksPage(testData.openPartition.tasks, true);
+			datedUntrashedDoneTaskStore.addTodayTasksPage(testData.donePartition.tasks, true);
 		});
 
 		describe('infinite scroll', () => {
-			it('loads more open tasks without applied filters', async () => {
+			it('loads more open tasks', async () => {
 				const nextTaskResponse = {
 					id: 7,
 					categoryId: personalCategory.id,
@@ -1138,7 +1127,7 @@ describe('workbench page tests', () => {
 					date: todayDate,
 					done: false
 				};
-				const existingDoneTasks = [...datedUntrashedDoneTaskStore.datedUntrashedDoneTasks];
+				const existingDoneTasks = [...datedUntrashedDoneTaskStore.todayTasks];
 				const resolveFetch = mockPendingFetch(fetchMock);
 
 				const page = render(Page);
@@ -1157,57 +1146,14 @@ describe('workbench page tests', () => {
 
 				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
 
-				await waitFor(() => expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toContainEqual(nextTask));
+				await waitFor(() => expect(datedUntrashedOpenTaskStore.todayTasks).toContainEqual(nextTask));
 				expect(datedUntrashedOpenTaskStore.todayTasksHasMore).toBe(false);
 				expectTaskToBePresent(openTaskColumn, nextTask.title, nextTask.description, personalCategory.title);
 				expect(openTaskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toEqual(existingDoneTasks);
+				expect(datedUntrashedDoneTaskStore.todayTasks).toEqual(existingDoneTasks);
 			});
 
-			it('loads more open tasks with applied filters', async () => {
-				const filteredOpenTasks = [testData.openPartition.secondTask, testData.openPartition.thirdTask];
-				const filteredDoneTasks = [testData.donePartition.thirdTask];
-				mockFilterResponses(filteredOpenTasks, filteredDoneTasks, true);
-
-				const page = render(Page);
-				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
-				await userEvent.click(excludePersonalButtons[0]!);
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-				fetchMock.mockClear();
-
-				const nextTaskResponse = {
-					id: 7,
-					categoryId: workCategory.id,
-					title: "Prepare tomorrow's stand-up notes",
-					date: todayDate.toString(),
-					rank: generateKeyBetween(testData.openPartition.thirdTask.rank, undefined)
-				};
-				const nextTask: DatedUntrashedOpenTaskResponse = {
-					...nextTaskResponse,
-					date: todayDate,
-					done: false
-				};
-				const resolveFetch = mockPendingFetch(fetchMock);
-				const openTaskColumn = getTaskColumn(page, 'Open');
-				intersectionObserverMock.enterNode(getLoadingSentinel(openTaskColumn));
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-open-today');
-				expectRequestMethod(fetchMock, 'GET');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expect(getRequestSearchParameter(fetchMock, 'categoryId')).toBe(String(workCategory.id));
-				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.openPartition.thirdTask.rank);
-
-				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
-
-				await waitFor(() => expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toContainEqual(nextTask));
-				expect(datedUntrashedOpenTaskStore.todayTasksHasMore).toBe(false);
-				expectTaskToBePresent(openTaskColumn, nextTask.title, nextTask.description, workCategory.title);
-				expect(openTaskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-			});
-
-			it('loads more done tasks without applied filters', async () => {
+			it('loads more done tasks', async () => {
 				const nextTaskResponse = {
 					id: 7,
 					categoryId: personalCategory.id,
@@ -1220,7 +1166,7 @@ describe('workbench page tests', () => {
 					date: todayDate,
 					done: true
 				};
-				const existingOpenTasks = [...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks];
+				const existingOpenTasks = [...datedUntrashedOpenTaskStore.todayTasks];
 				const resolveFetch = mockPendingFetch(fetchMock);
 
 				const page = render(Page);
@@ -1239,54 +1185,11 @@ describe('workbench page tests', () => {
 
 				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
 
-				await waitFor(() => expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual(nextTask));
-				expect(datedUntrashedDoneTaskStore.hasMore).toBe(false);
+				await waitFor(() => expect(datedUntrashedDoneTaskStore.todayTasks).toContainEqual(nextTask));
+				expect(datedUntrashedDoneTaskStore.todayTasksHasMore).toBe(false);
 				expectTaskToBePresent(doneTaskColumn, nextTask.title, nextTask.description, personalCategory.title);
 				expect(doneTaskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toEqual(existingOpenTasks);
-			});
-
-			it('loads more done tasks with applied filters', async () => {
-				const filteredOpenTasks = [testData.openPartition.secondTask, testData.openPartition.thirdTask];
-				const filteredDoneTasks = [testData.donePartition.thirdTask];
-				mockFilterResponses(filteredOpenTasks, filteredDoneTasks, true);
-
-				const page = render(Page);
-				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
-				await userEvent.click(excludePersonalButtons[0]!);
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-				fetchMock.mockClear();
-
-				const nextTaskResponse = {
-					id: 7,
-					categoryId: workCategory.id,
-					title: 'Publish the weekly status update',
-					date: todayDate.toString(),
-					rank: generateKeyBetween(testData.donePartition.thirdTask.rank, undefined)
-				};
-				const nextTask: DatedUntrashedDoneTaskResponse = {
-					...nextTaskResponse,
-					date: todayDate,
-					done: true
-				};
-				const resolveFetch = mockPendingFetch(fetchMock);
-				const doneTaskColumn = getTaskColumn(page, 'Done');
-				intersectionObserverMock.enterNode(getLoadingSentinel(doneTaskColumn));
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-done-today');
-				expectRequestMethod(fetchMock, 'GET');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expect(getRequestSearchParameter(fetchMock, 'categoryId')).toBe(String(workCategory.id));
-				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.donePartition.thirdTask.rank);
-
-				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
-
-				await waitFor(() => expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual(nextTask));
-				expect(datedUntrashedDoneTaskStore.hasMore).toBe(false);
-				expectTaskToBePresent(doneTaskColumn, nextTask.title, nextTask.description, workCategory.title);
-				expect(doneTaskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
+				expect(datedUntrashedOpenTaskStore.todayTasks).toEqual(existingOpenTasks);
 			});
 
 			it('disables infinite scrolling while a task is being dragged', async () => {
@@ -1442,25 +1345,6 @@ function expectTaskToBePresent(
 	expect(taskContent.getByText(categoryName)).toBeInTheDocument();
 }
 
-function mockFilterResponses(
-	openTasks: DatedUntrashedOpenTaskResponse[],
-	doneTasks: DatedUntrashedDoneTaskResponse[],
-	hasMore = false
-): void {
-	const serializeTasks = (tasks: (DatedUntrashedOpenTaskResponse | DatedUntrashedDoneTaskResponse)[]) =>
-		tasks.map((task) => ({
-			id: task.id,
-			categoryId: task.categoryId,
-			title: task.title,
-			description: task.description,
-			date: task.date.toString(),
-			rank: task.rank
-		}));
-	const openTasksResponse = getResponse({ tasks: serializeTasks(openTasks), hasMore });
-	const doneTasksResponse = getResponse({ tasks: serializeTasks(doneTasks), hasMore });
-	fetchMock.mockResolvedValueOnce(openTasksResponse).mockResolvedValueOnce(doneTasksResponse);
-}
-
 function getTaskColumn(page: RenderResult<typeof Page>, heading: string): HTMLElement {
 	const taskColumn = page.getByRole('heading', { name: heading }).closest('section');
 	if (!(taskColumn instanceof HTMLElement)) throw new Error(`Expected a task column headed "${heading}".`);
@@ -1509,19 +1393,21 @@ function expectProgressInformation(
 	doneTaskCount: number,
 	completionPercentage: number
 ): void {
-	const progressSection = getTaskColumn(page, 'Progress');
+	const progressSection = getTaskColumn(page, 'Counts');
 	const progressSectionContent = within(progressSection);
 	const openTaskCountContainer = progressSectionContent.getByText('open').parentElement;
 	const doneTaskCountContainer = progressSectionContent.getByText('done').parentElement;
-	const progressBar = progressSectionContent.getByRole('progressbar', { name: "Today's task completion" });
+	const completionSection = getTaskColumn(page, 'Progress');
+	const completionSectionContent = within(completionSection);
+	const progressGauge = completionSectionContent.getByRole('progressbar', { name: "Today's task completion" });
 	const totalTaskCount = openTaskCount + doneTaskCount;
 	const expectedValueText = `${completionPercentage}% (${doneTaskCount} of ${totalTaskCount} tasks done)`;
 
 	expect(openTaskCountContainer).toHaveTextContent(`${openTaskCount} open`);
 	expect(doneTaskCountContainer).toHaveTextContent(`${doneTaskCount} done`);
-	expect(progressBar).toHaveAttribute('aria-valuenow', String(completionPercentage));
-	expect(progressBar).toHaveAttribute('aria-valuetext', expectedValueText);
-	expect(progressSectionContent.getByText(`${completionPercentage}%`)).toBeInTheDocument();
+	expect(progressGauge).toHaveAttribute('aria-valuenow', String(completionPercentage));
+	expect(progressGauge).toHaveAttribute('aria-valuetext', expectedValueText);
+	expect(completionSectionContent.getByText(`${completionPercentage}%`)).toBeInTheDocument();
 }
 
 function addTasksExceedingMaximumBatchSize(): string[] {

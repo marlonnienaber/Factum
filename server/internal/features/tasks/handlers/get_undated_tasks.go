@@ -10,16 +10,17 @@ import (
 
 func NewGetUndatedTasksHandler(taskStore *stores.TaskStore) shared.AuthenticatedHandlerFunc {
 	return func(c *shared.AuthenticatedContext) {
+		categoryIds, categoryIdsErr := shared.GetOptionalIdQueryParameterList(c, "categoryId", maximumCategoryFilterCount)
 		rank, rankErr := shared.GetOptionalRankQueryParameter(c, "rank")
 
 		unexpectedErrorLogMessage := "handling get undated tasks failed"
 
-		if rankErr != nil {
+		if categoryIdsErr != nil || rankErr != nil {
 			c.JSON(http.StatusBadRequest, shared.InvalidQueryParameterErrorResponse)
 			return
 		}
 
-		taskResponses, err := taskStore.GetUndatedUntrashedUndoneTasks(c.Request.Context(), c.UserId, rank)
+		taskResponses, err := taskStore.GetUndatedUntrashedUndoneTasks(c.Request.Context(), c.UserId, categoryIds, rank)
 		if err != nil {
 			slog.Error(unexpectedErrorLogMessage, "error", err)
 			c.JSON(http.StatusInternalServerError, shared.UnexpectedErrorResponse)

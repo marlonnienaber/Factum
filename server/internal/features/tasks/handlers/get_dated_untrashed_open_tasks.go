@@ -3,18 +3,18 @@ package handlers
 import (
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/marlonnienaber/Factum/server/internal/features/tasks/stores"
 	"github.com/marlonnienaber/Factum/server/internal/shared"
 )
 
-func NewGetDatedUntrashedOpenNonTodayTasksHandler(taskStore *stores.TaskStore) shared.AuthenticatedHandlerFunc {
+func NewGetDatedUntrashedOpenTasksHandler(taskStore *stores.TaskStore) shared.AuthenticatedHandlerFunc {
 	return func(c *shared.AuthenticatedContext) {
+		categoryIds, categoryIdsErr := shared.GetOptionalIdQueryParameterList(c, "categoryId", maximumCategoryFilterCount)
 		date, dateErr := shared.GetOptionalDateQueryParameter(c, "date")
 		rank, rankErr := shared.GetOptionalRankQueryParameter(c, "rank")
 
-		if dateErr != nil || rankErr != nil {
+		if categoryIdsErr != nil || dateErr != nil || rankErr != nil {
 			c.JSON(http.StatusBadRequest, shared.InvalidQueryParameterErrorResponse)
 			return
 		}
@@ -24,10 +24,9 @@ func NewGetDatedUntrashedOpenNonTodayTasksHandler(taskStore *stores.TaskStore) s
 			return
 		}
 
-		today := shared.NewDate(time.Now())
-		response, err := taskStore.GetDatedUntrashedOpenNonTodayTasks(c.Request.Context(), c.UserId, today, date, rank)
+		response, err := taskStore.GetDatedUntrashedOpenTasks(c.Request.Context(), c.UserId, categoryIds, date, rank)
 		if err != nil {
-			slog.Error("handling get dated untrashed open non-today tasks failed", "error", err)
+			slog.Error("handling get dated untrashed open tasks failed", "error", err)
 			c.JSON(http.StatusInternalServerError, shared.UnexpectedErrorResponse)
 			return
 		}

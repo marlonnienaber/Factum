@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
+	import { CalendarDayLast, Ghost, MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
+	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
+	import { categoryStore } from '$lib/stores/category-store.svelte';
+	import { schedulingStore } from '$lib/stores/scheduling-store.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
@@ -9,6 +12,7 @@
 	import { taskService } from '$lib/services/task-service.svelte';
 	import type { TaskDragAndDropRequest } from '$lib/types/requests/task-drag-and-drop-request';
 	import { getDateLabel } from '$lib/utils/date';
+	import { padToEqualDigitCount } from '$lib/utils/numbers';
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
 	import type { DatedUntrashedOpenTaskResponse } from '$lib/types/responses/dated-untrashed-open-task-response';
 	import type { UndatedTaskResponse } from '$lib/types/responses/undated-task-response';
@@ -20,28 +24,27 @@
 
 	const maximumBatchSize = 50;
 	const todayDate = today(getLocalTimeZone());
-	const todayDateKey = todayDate.toString();
 
 	let taskDialogOpen = $state(false);
 	let taskDialogTask = $state<DatedUntrashedOpenTaskResponse | UndatedTaskResponse>();
 	let dragging = $state(false);
 	let selectionEnabled = $state(false);
 	let selectedTaskIds = $state<number[]>([]);
+	let unselectedCategoryIds = $state<number[]>([]);
 	let undatedTaskDragItems = $state<TaskDragItem[]>([...undatedTaskStore.undatedTasks]);
-	let todayTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks]);
 	let dateKeyToDatedTaskDragItemsRecord = $state<Record<string, TaskDragItem[]>>(createGroupKeyToDatedTaskItemsRecord());
+
+	const paddedPendingTaskCount = $derived(padToEqualDigitCount(schedulingStore.pendingTaskCount, schedulingStore.scheduledTaskCount));
+	const paddedScheduledTaskCount = $derived(padToEqualDigitCount(schedulingStore.scheduledTaskCount, schedulingStore.pendingTaskCount));
 
 	$effect.pre(() => {
 		if (dragging) return;
 		undatedTaskDragItems = [...undatedTaskStore.undatedTasks];
-		todayTaskDragItems = [...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks];
 		dateKeyToDatedTaskDragItemsRecord = createGroupKeyToDatedTaskItemsRecord();
 	});
 
 	function createGroupKeyToDatedTaskItemsRecord(): Record<string, TaskDragItem[]> {
-		const dateKeyToTaskDragItemsMap = Map.groupBy(datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks, (task) =>
-			task.date.toString()
-		);
+		const dateKeyToTaskDragItemsMap = Map.groupBy(datedUntrashedOpenTaskStore.allTasks, (task) => task.date.toString());
 		return Object.fromEntries(dateKeyToTaskDragItemsMap);
 	}
 
@@ -58,7 +61,7 @@
 		const wasTaskDragItemDroppedIntoZoneOfHandler = event.detail.info.trigger === TRIGGERS.DROPPED_INTO_ZONE;
 		const doesTaskForTaskDragItemIdExist =
 			undatedTaskStore.undatedTasks.some((task) => task.id === taskDragItemId) ||
-			datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.some((task) => task.id === taskDragItemId);
+			datedUntrashedOpenTaskStore.allTasks.some((task) => task.id === taskDragItemId);
 		if (wasTaskDragItemDroppedIntoZoneOfHandler && doesTaskForTaskDragItemIdExist) {
 			const taskDragItemIndex = taskDragItems.findIndex((task) => task.id === taskDragItemId);
 			const request: TaskDragAndDropRequest = {
@@ -74,9 +77,7 @@
 	}
 
 	function setTaskDragItems(taskDragItems: TaskDragItem[], dateKey?: string): void {
-		if (dateKey === todayDateKey) {
-			todayTaskDragItems = taskDragItems;
-		} else if (dateKey) {
+		if (dateKey) {
 			dateKeyToDatedTaskDragItemsRecord = {
 				...dateKeyToDatedTaskDragItemsRecord,
 				[dateKey]: taskDragItems
@@ -100,8 +101,17 @@
 		taskDialogOpen = true;
 	}
 
+	async function moveTaskToToday(task: UndatedTaskResponse): Promise<void> {
+		const request: TaskDragAndDropRequest = {
+			date: todayDate,
+			done: false,
+			trashed: false
+		};
+		await taskService.dragAndDropTask(task.id, request);
+	}
+
 	function getTaskActions(task: DatedUntrashedOpenTaskResponse | UndatedTaskResponse) {
-		return [
+		const actions = [
 			{ label: 'Edit', icon: PencilSparkles, onclick: () => openTaskDialog(task) },
 			{
 				label: 'Trash',
@@ -109,23 +119,44 @@
 				onclick: () => taskService.trashTask(task.id)
 			}
 		];
+		if (!('date' in task)) {
+			const todayAction = { label: 'Today', icon: CalendarDayLast, onclick: () => moveTaskToToday(task) };
+			actions.unshift(todayAction);
+		}
+		return actions;
 	}
 
 	function loadMoreUndatedTasks(): Promise<void> | undefined {
 		const lastLoadedTaskRank = undatedTaskStore.undatedTasks.at(-1)?.rank;
-		if (lastLoadedTaskRank !== undefined) return taskService.fetchUndatedTasks(lastLoadedTaskRank);
+		if (lastLoadedTaskRank !== undefined) return taskService.fetchUndatedTasks(lastLoadedTaskRank, getSelectedCategoryIds());
 	}
 
-	function loadMoreDatedUntrashedOpenNonTodayTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks.at(-1);
+	function loadMoreDatedUntrashedOpenTasks(): Promise<void> | undefined {
+		const lastLoadedTask = datedUntrashedOpenTaskStore.allTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
-			return taskService.fetchDatedUntrashedOpenNonTodayTasks({ date: lastLoadedTask.date, rank: lastLoadedTask.rank });
+			return taskService.fetchDatedUntrashedOpenTasks(
+				{ date: lastLoadedTask.date, rank: lastLoadedTask.rank },
+				getSelectedCategoryIds()
+			);
 		}
 	}
 
-	function loadMoreDatedUntrashedOpenTodayTasks(): Promise<void> | undefined {
-		const lastLoadedTaskRank = datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.at(-1)?.rank;
-		if (lastLoadedTaskRank !== undefined) return taskService.fetchDatedUntrashedOpenTodayTasks(lastLoadedTaskRank);
+	function handleCategorySelectionChange(nextUnselectedCategoryIds: number[]): void {
+		unselectedCategoryIds = nextUnselectedCategoryIds;
+		const selectedCategoryIds = getSelectedCategoryIds();
+		if (selectedCategoryIds.length === 0) {
+			undatedTaskStore.reset();
+			datedUntrashedOpenTaskStore.clearAllTasksPages();
+		} else {
+			void taskService.fetchUndatedTasks(undefined, selectedCategoryIds);
+			void taskService.fetchDatedUntrashedOpenTasks(undefined, selectedCategoryIds);
+		}
+	}
+
+	function getSelectedCategoryIds(): number[] {
+		return categoryStore.categories
+			.filter((category) => !unselectedCategoryIds.includes(category.id))
+			.map((category) => category.id);
 	}
 
 	function startTaskSelection(): void {
@@ -179,6 +210,9 @@
 					Trash
 					{#snippet trailingIcon()}<Trash2 size={17} aria-hidden="true" />{/snippet}
 				</Button>
+				<span class:limit-exceeded={selectedTaskIds.length > maximumBatchSize} class="selection-count">
+					{selectedTaskIds.length} / {maximumBatchSize}
+				</span>
 			{:else}
 				<Button onclick={openCreateTaskDialog}>
 					Add Task
@@ -189,59 +223,50 @@
 					{#snippet trailingIcon()}<MousePointer2 size={17} aria-hidden="true" />{/snippet}
 				</Button>
 			{/if}
-			{#if selectionEnabled}
-				<span class:limit-exceeded={selectedTaskIds.length > maximumBatchSize} class="selection-count">
-					{selectedTaskIds.length} / {maximumBatchSize}
-				</span>
-			{/if}
 		</div>
-		<div class="no-date-section">
-			<h1>No Date Assigned</h1>
-			<InfiniteScrollContainer hasMore={undatedTaskStore.hasMore} disabled={dragging} loadMore={loadMoreUndatedTasks}>
-				<div
-					class="task-item-drop-zone"
-					aria-label="Tasks without a date"
-					use:dndzone={{
-						items: undatedTaskDragItems,
-						dragDisabled: selectionEnabled,
-						dropTargetStyle: { outline: 'none' }
-					}}
-					onconsider={handleConsider}
-					onfinalize={handleFinalize}
-				>
-					{#each undatedTaskDragItems as taskDragItem (getTaskDragItemKey(taskDragItem))}
-						<Task
-							task={taskDragItem}
-							actions={getTaskActions(taskDragItem)}
-							isShadowItem={Boolean(taskDragItem[isShadowTask])}
-							{selectionEnabled}
-							selected={selectedTaskIds.includes(taskDragItem.id)}
-							onSelectedChange={updateTaskSelection}
-						/>
-					{/each}
+		<section class="category-selection-section">
+			<h1>Category Filter</h1>
+			<div class="category-filter-container">
+				{#if categoryStore.categories.length === 0}
+					<div class="no-categories">
+						<Ghost size={40} aria-hidden="true" />
+						<span>No Categories Available</span>
+					</div>
+				{:else}
+					<CategoryFilter {unselectedCategoryIds} onSelectionChange={handleCategorySelectionChange} />
+				{/if}
+			</div>
+		</section>
+		<section class="scheduling-section">
+			<h1>Counts</h1>
+			<div class="scheduling-content">
+				<div class="scheduling-count">
+					<span class="scheduling-count-value">{paddedPendingTaskCount}</span>
+					<span class="scheduling-count-label">pending</span>
 				</div>
-			</InfiniteScrollContainer>
-		</div>
+				<div class="scheduling-count-divider"></div>
+				<div class="scheduling-count">
+					<span class="scheduling-count-value">{paddedScheduledTaskCount}</span>
+					<span class="scheduling-count-label">scheduled</span>
+				</div>
+			</div>
+		</section>
 	</div>
-	<div class="today-section">
-		<h1>Today</h1>
-		<InfiniteScrollContainer
-			hasMore={datedUntrashedOpenTaskStore.todayTasksHasMore}
-			disabled={dragging}
-			loadMore={loadMoreDatedUntrashedOpenTodayTasks}
-		>
+	<div class="no-date-section">
+		<h1>No Date Assigned</h1>
+		<InfiniteScrollContainer hasMore={undatedTaskStore.hasMore} disabled={dragging} loadMore={loadMoreUndatedTasks}>
 			<div
 				class="task-item-drop-zone"
-				aria-label="Tasks dated Today"
+				aria-label="Tasks without a date"
 				use:dndzone={{
-					items: todayTaskDragItems,
+					items: undatedTaskDragItems,
 					dragDisabled: selectionEnabled,
 					dropTargetStyle: { outline: 'none' }
 				}}
-				onconsider={(event) => handleConsider(event, todayDateKey)}
-				onfinalize={(event) => handleFinalize(event, todayDateKey)}
+				onconsider={handleConsider}
+				onfinalize={handleFinalize}
 			>
-				{#each todayTaskDragItems as taskDragItem (getTaskDragItemKey(taskDragItem))}
+				{#each undatedTaskDragItems as taskDragItem (getTaskDragItemKey(taskDragItem))}
 					<Task
 						task={taskDragItem}
 						actions={getTaskActions(taskDragItem)}
@@ -257,9 +282,9 @@
 	<div class="date-section">
 		<h1>Date Assigned</h1>
 		<InfiniteScrollContainer
-			hasMore={datedUntrashedOpenTaskStore.nonTodayTasksHasMore}
+			hasMore={datedUntrashedOpenTaskStore.allTasksHasMore}
 			disabled={dragging}
-			loadMore={loadMoreDatedUntrashedOpenNonTodayTasks}
+			loadMore={loadMoreDatedUntrashedOpenTasks}
 		>
 			<div class="date-groups">
 				{#each Object.entries(dateKeyToDatedTaskDragItemsRecord) as [groupKey, taskDragItems] (groupKey)}
@@ -328,18 +353,15 @@
 		}
 
 		.left-column-container {
-			display: flex;
-			flex-direction: column;
-			height: 100%;
+			display: grid;
+			grid-template-rows: 3.75rem repeat(2, minmax(0, 1fr));
 			min-height: 0;
-			flex: 1;
 			gap: 1rem;
 
 			.controls-section {
 				display: flex;
 				align-items: center;
 				gap: 0.75rem;
-				width: 100%;
 				box-sizing: border-box;
 				padding: 0.75rem;
 				border: 1px solid var(--border);
@@ -356,21 +378,102 @@
 				}
 			}
 
-			.no-date-section {
-				display: flex;
-				flex-direction: column;
-				width: 100%;
-				flex: 1;
+			.category-selection-section {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr);
 				min-height: 0;
 				box-sizing: border-box;
 				padding: 0.75rem;
+				row-gap: 0.75rem;
 				border: 1px solid var(--border);
 				border-radius: 0.75rem;
-				gap: 0.75rem;
+
+				.category-filter-container {
+					display: flex;
+					align-items: safe center;
+					justify-content: center;
+					min-height: 0;
+
+					.no-categories {
+						display: flex;
+						flex-direction: column;
+						align-items: center;
+						gap: 0.75rem;
+						color: var(--text);
+						font-size: 0.875rem;
+
+						span {
+							color: var(--text-subtle);
+						}
+					}
+				}
+			}
+
+			.scheduling-section {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr);
+				min-height: 0;
+				box-sizing: border-box;
+				padding: 0.75rem;
+				row-gap: 0.75rem;
+				border: 1px solid var(--border);
+				border-radius: 0.75rem;
+
+				.scheduling-content {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+					align-items: center;
+					align-self: center;
+					justify-self: center;
+					column-gap: 3rem;
+					width: min(20rem, calc(100% - 2rem));
+					min-height: 0;
+
+					.scheduling-count {
+						display: flex;
+						flex-direction: column;
+						align-items: center;
+						justify-content: center;
+						gap: 0.5rem;
+
+						.scheduling-count-value {
+							font-size: clamp(5.5rem, 15vh, 10rem);
+							font-weight: 500;
+							font-variant-numeric: tabular-nums;
+							line-height: 0.85;
+						}
+
+						.scheduling-count-label {
+							color: var(--text-subtle);
+							font-size: 1rem;
+							font-weight: 600;
+						}
+					}
+
+					.scheduling-count-divider {
+						width: 1px;
+						height: 70%;
+						background: var(--border);
+					}
+				}
 			}
 		}
 
+		.no-date-section {
+			grid-column: 2;
+			display: flex;
+			flex-direction: column;
+			width: 100%;
+			min-height: 0;
+			box-sizing: border-box;
+			padding: 0.75rem;
+			border: 1px solid var(--border);
+			border-radius: 0.75rem;
+			gap: 0.75rem;
+		}
+
 		.date-section {
+			grid-column: 3;
 			display: flex;
 			flex-direction: column;
 			height: 100%;
@@ -400,24 +503,6 @@
 						flex: 1;
 					}
 				}
-			}
-		}
-
-		.today-section {
-			display: flex;
-			flex-direction: column;
-			height: 100%;
-			min-height: 0;
-			flex: 1;
-			box-sizing: border-box;
-			padding: 0.75rem;
-			border: 1px solid var(--border);
-			border-radius: 0.75rem;
-			gap: 0.75rem;
-
-			.task-item-drop-zone {
-				flex: 1;
-				min-height: 0;
 			}
 		}
 	}

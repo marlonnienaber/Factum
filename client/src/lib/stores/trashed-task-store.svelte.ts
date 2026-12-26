@@ -2,14 +2,8 @@ import type { TrashedTaskResponse } from '$lib/types/responses/trashed-task-resp
 
 let trashedTasks: TrashedTaskResponse[] = $state<TrashedTaskResponse[]>([]);
 let hasMore = $state(false);
-let trashedTasksExist = $state(false);
-
-function setTrashedTasksExist(value: boolean): void {
-	trashedTasksExist = value;
-}
 
 function addOrUpdateTasks(tasks: TrashedTaskResponse[]) {
-	if (tasks.length > 0) trashedTasksExist = true;
 	const taskIds = new Set(tasks.map((task) => task.id));
 	const deduplicatedTasks = trashedTasks.filter((task) => !taskIds.has(task.id));
 	trashedTasks = [...deduplicatedTasks, ...tasks].sort(compareTasksByRank);
@@ -35,7 +29,6 @@ function clearPages(): void {
 
 function reset(): void {
 	clearPages();
-	trashedTasksExist = false;
 }
 
 function compareTasksByRank(first: TrashedTaskResponse, second: TrashedTaskResponse): number {
@@ -49,14 +42,10 @@ export const trashedTaskStore = {
 	get hasMore(): boolean {
 		return hasMore;
 	},
-	get trashedTasksExist(): boolean {
-		return trashedTasksExist;
-	},
 	addOrUpdateTasks,
 	addOrUpdateTask,
 	addPage,
 	removeTask,
-	setTrashedTasksExist,
 	clearPages,
 	reset
 };

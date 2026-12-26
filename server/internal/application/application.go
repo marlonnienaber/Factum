@@ -128,16 +128,16 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 		shared.RequireAuth(tasksHandlers.NewToggleTaskDoneHandler(taskService)),
 	)
 	api.DELETE(
-		"/tasks/trashed",
-		shared.RequireAuth(tasksHandlers.NewDeleteTrashedTasksHandler(taskStore)),
-	)
-	api.GET(
-		"/tasks/trashed/exists",
-		shared.RequireAuth(tasksHandlers.NewGetTrashedTasksExistHandler(taskStore)),
+		"/tasks/:id",
+		shared.RequireAuth(tasksHandlers.NewDeleteTaskHandler(taskService)),
 	)
 	api.GET(
 		"/tasks/today-progress",
 		shared.RequireAuth(tasksHandlers.NewGetTodayProgressHandler(taskStore)),
+	)
+	api.GET(
+		"/tasks/scheduling-state",
+		shared.RequireAuth(tasksHandlers.NewGetSchedulingStateHandler(taskStore)),
 	)
 	api.GET(
 		"/tasks/undated",
@@ -156,8 +156,8 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenTodayTasksHandler(taskStore)),
 	)
 	api.GET(
-		"/tasks/dated-untrashed-open-non-today",
-		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenNonTodayTasksHandler(taskStore)),
+		"/tasks/dated-untrashed-open",
+		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenTasksHandler(taskStore)),
 	)
 	api.GET(
 		"/tasks/trashed",

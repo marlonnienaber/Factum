@@ -2,7 +2,6 @@
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
-	import EmptyTrashDialog from '$lib/components/archive/empty-trash-dialog.svelte';
 	import TimeFilter from '$lib/components/archive/time-filter.svelte';
 	import Popover from '$lib/components/shared/popover.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
@@ -17,7 +16,7 @@
 	import type { DatedUntrashedDoneTaskResponse } from '$lib/types/responses/dated-untrashed-done-task-response';
 	import type { TrashedTaskResponse } from '$lib/types/responses/trashed-task-response';
 	import type { TaskDragAndDropRequest } from '$lib/types/requests/task-drag-and-drop-request';
-	import { Dna, Ghost, Info, MousePointer2, PencilSparkles, Square, Trash2, TrashOff, XCircle } from '@lucide/svelte';
+	import { DatabaseX, Dna, Ghost, Info, MousePointer2, PencilSparkles, Square, Trash2, TrashOff, XCircle } from '@lucide/svelte';
 	import { dndzone, SHADOW_ITEM_MARKER_PROPERTY_NAME as isShadowTask, TRIGGERS, type DndEvent } from 'svelte-dnd-action';
 
 	type TaskDragItem = (DatedUntrashedDoneTaskResponse | TrashedTaskResponse) & {
@@ -28,7 +27,6 @@
 	const todayDate = today(getLocalTimeZone());
 
 	let taskDialogOpen = $state(false);
-	let emptyTrashDialogOpen = $state(false);
 	let taskDialogTask = $state<DatedUntrashedDoneTaskResponse | TrashedTaskResponse>();
 	let taskDialogDefaults = $state<Partial<CreateTaskRequest>>();
 	let dragging = $state(false);
@@ -37,7 +35,6 @@
 	let unselectedCategoryIds = $state<number[]>([]);
 	let startDate = $state<DateValue>();
 	let endDate = $state<DateValue>();
-	const filtersApplied = $derived(unselectedCategoryIds.length > 0 || startDate !== undefined || endDate !== undefined);
 	let trashedTaskDragItems = $state<TaskDragItem[]>([...trashedTaskStore.trashedTasks]);
 	let dateKeyToUntrashedTaskDragItemsRecord = $state<Record<string, TaskDragItem[]>>(
 		createDateKeyToUntrashedTaskDragItemsRecord()
@@ -50,7 +47,7 @@
 	});
 
 	function createDateKeyToUntrashedTaskDragItemsRecord(): Record<string, TaskDragItem[]> {
-		const dateKeyToDatedUntrashedDoneTasksMap = Map.groupBy(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks, (task) =>
+		const dateKeyToDatedUntrashedDoneTasksMap = Map.groupBy(datedUntrashedDoneTaskStore.allTasks, (task) =>
 			task.date.toString()
 		);
 		return Object.fromEntries(dateKeyToDatedUntrashedDoneTasksMap);
@@ -67,7 +64,7 @@
 
 		const taskDragItemId = Number(event.detail.info.id);
 		const wasTaskDragItemDroppedIntoZone = event.detail.info.trigger === TRIGGERS.DROPPED_INTO_ZONE;
-		const completedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === taskDragItemId);
+		const completedTask = datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === taskDragItemId);
 		const trashedTask = trashedTaskStore.trashedTasks.find((task) => task.id === taskDragItemId);
 		const task = completedTask ?? trashedTask;
 		if (wasTaskDragItemDroppedIntoZone && task !== undefined) {
@@ -100,7 +97,7 @@
 	}
 
 	function loadMoreDatedUntrashedDoneTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.at(-1);
+		const lastLoadedTask = datedUntrashedDoneTaskStore.allTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
 			const cursor = { date: lastLoadedTask.date, rank: lastLoadedTask.rank };
 			const selectedCategoryIds = getSelectedCategoryIds();
@@ -120,7 +117,7 @@
 		unselectedCategoryIds = nextUnselectedCategoryIds;
 		const selectedCategoryIds = getSelectedCategoryIds();
 		if (selectedCategoryIds.length === 0) {
-			datedUntrashedDoneTaskStore.reset();
+			datedUntrashedDoneTaskStore.clearAllTasksPages();
 			trashedTaskStore.clearPages();
 		} else {
 			void taskService.fetchDatedUntrashedDoneTasks(undefined, selectedCategoryIds, startDate, endDate);
@@ -133,7 +130,7 @@
 		endDate = nextEndDate;
 		const selectedCategoryIds = getSelectedCategoryIds();
 		if (selectedCategoryIds.length === 0) {
-			datedUntrashedDoneTaskStore.reset();
+			datedUntrashedDoneTaskStore.clearAllTasksPages();
 			trashedTaskStore.clearPages();
 		} else {
 			void taskService.fetchDatedUntrashedDoneTasks(undefined, selectedCategoryIds, startDate, endDate);
@@ -153,7 +150,7 @@
 	}
 
 	function getTaskActions(task: DatedUntrashedDoneTaskResponse | TrashedTaskResponse) {
-		const untrashedDoneTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find(
+		const untrashedDoneTask = datedUntrashedDoneTaskStore.allTasks.find(
 			(untrashedTask) => untrashedTask.id === task.id
 		);
 		const editAction = { label: 'Edit', icon: PencilSparkles, onclick: () => openEditTaskDialog(task) };
@@ -175,6 +172,12 @@
 					icon: TrashOff,
 					variant: 'success' as const,
 					onclick: () => taskService.restoreTask(task.id)
+				},
+				{
+					label: 'Delete',
+					icon: DatabaseX,
+					variant: 'danger' as const,
+					onclick: () => taskService.deleteTrashedTask(task.id)
 				}
 			];
 		}
@@ -203,14 +206,6 @@
 	async function trashSelectedTasks(): Promise<void> {
 		const trashed = await taskService.trashTasks(selectedTaskIds);
 		if (trashed) cancelTaskSelection();
-	}
-
-	async function requestEmptyTrash(): Promise<void> {
-		if (filtersApplied) {
-			emptyTrashDialogOpen = true;
-		} else {
-			await taskService.deleteTrashedTasks();
-		}
 	}
 
 	function updateTaskSelection(taskId: number, selected: boolean): void {
@@ -250,12 +245,6 @@
 					Select Tasks
 					{#snippet trailingIcon()}<MousePointer2 size={17} aria-hidden="true" />{/snippet}
 				</Button>
-				{#if trashedTaskStore.trashedTasksExist}
-					<Button variant="danger" onclick={requestEmptyTrash}>
-						Empty Trash
-						{#snippet trailingIcon()}<Trash2 size={17} aria-hidden="true" />{/snippet}
-					</Button>
-				{/if}
 			{/if}
 		</div>
 		<section class="category-selection-section">
@@ -281,7 +270,7 @@
 	<section class="completed-tasks-section">
 		<h1>Completed</h1>
 		<InfiniteScrollContainer
-			hasMore={datedUntrashedDoneTaskStore.hasMore}
+			hasMore={datedUntrashedDoneTaskStore.allTasksHasMore}
 			disabled={dragging}
 			loadMore={loadMoreDatedUntrashedDoneTasks}
 		>
@@ -354,7 +343,6 @@
 </div>
 
 <TaskDialog bind:open={taskDialogOpen} bind:task={taskDialogTask} defaults={taskDialogDefaults} />
-<EmptyTrashDialog bind:open={emptyTrashDialogOpen} />
 
 <style lang="scss">
 	.frame {

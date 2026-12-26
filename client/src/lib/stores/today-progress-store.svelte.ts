@@ -1,11 +1,6 @@
 import type { GetTodayProgressResponse } from '$lib/types/responses/get-today-progress-response';
-import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/date';
-
-export type ProgressRelevantTaskState = {
-	date?: CalendarDate;
-	done: boolean;
-	trashed: boolean;
-};
+import type { CountRelevantTaskState } from '$lib/types/other/count-relevant-task-state';
+import { getLocalTimeZone, today } from '@internationalized/date';
 
 let openTaskCount = $state(0);
 let doneTaskCount = $state(0);
@@ -20,7 +15,7 @@ function setProgress(progress: GetTodayProgressResponse): void {
  * A task contributes to exactly one count when it is untrashed and dated today: to the done count if completed, or to the
  * open count otherwise. An undefined state represents a task that does not exist before or after the transition.
  */
-function applyTaskTransition(previousState?: ProgressRelevantTaskState, nextState?: ProgressRelevantTaskState): void {
+function applyTaskTransition(previousState?: CountRelevantTaskState, nextState?: CountRelevantTaskState): void {
 	const todayDate = today(getLocalTimeZone());
 	if (previousState && !previousState.trashed && previousState.date?.compare(todayDate) === 0) {
 		if (previousState.done) {
