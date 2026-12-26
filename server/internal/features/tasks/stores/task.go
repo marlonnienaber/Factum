@@ -740,7 +740,6 @@ func (store *TaskStore) GetUndatedUntrashedUndoneTasks(ctx context.Context, user
 func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 	ctx context.Context,
 	userId int64,
-	categoryIds []int64,
 	today shared.Date,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
@@ -756,14 +755,13 @@ func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 		       rank
 		FROM tasks
 		WHERE user_id = $1
-		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
-		  AND date = $3
+		  AND date = $2
 		  AND trashed = FALSE
 		  AND done = FALSE
-		  AND ($4::TEXT IS NULL OR rank > $4)
+		  AND ($3::TEXT IS NULL OR rank > $3)
 		ORDER BY rank ASC
-		LIMIT $5
-	`, userId, pq.Array(categoryIds), today, rank, tasksBatchSize+1)
+		LIMIT $4
+	`, userId, today, rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
@@ -779,7 +777,6 @@ func (store *TaskStore) GetDatedUntrashedOpenTodayTasks(
 func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 	ctx context.Context,
 	userId int64,
-	categoryIds []int64,
 	today shared.Date,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
@@ -795,14 +792,13 @@ func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 		       rank
 		FROM tasks
 		WHERE user_id = $1
-		  AND (cardinality($2::BIGINT[]) = 0 OR category_id = ANY($2))
-		  AND date = $3
+		  AND date = $2
 		  AND trashed = FALSE
 		  AND done = TRUE
-		  AND ($4::TEXT IS NULL OR rank > $4)
+		  AND ($3::TEXT IS NULL OR rank > $3)
 		ORDER BY rank ASC
-		LIMIT $5
-	`, userId, pq.Array(categoryIds), today, rank, tasksBatchSize+1)
+		LIMIT $4
+	`, userId, today, rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}

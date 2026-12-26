@@ -121,9 +121,8 @@ async function fetchUndatedTasks(rank?: string, categoryIds: number[] = []): Pro
 	}
 }
 
-async function fetchDatedUntrashedOpenTodayTasks(rank?: string, categoryIds: number[] = []): Promise<void> {
+async function fetchDatedUntrashedOpenTodayTasks(rank?: string): Promise<void> {
 	const queryParameters = new SvelteURLSearchParams();
-	for (const categoryId of categoryIds) queryParameters.append('categoryId', String(categoryId));
 	if (rank !== undefined) queryParameters.set('rank', rank);
 	const encodedQueryParameters = queryParameters.toString();
 	const networkCall: NetworkCall<GetDatedUntrashedOpenTasksResponse> = await jsonGetWithoutBodyWithResponse(
@@ -136,9 +135,8 @@ async function fetchDatedUntrashedOpenTodayTasks(rank?: string, categoryIds: num
 	}
 }
 
-async function fetchDatedUntrashedDoneTodayTasks(rank?: string, categoryIds: number[] = []): Promise<void> {
+async function fetchDatedUntrashedDoneTodayTasks(rank?: string): Promise<void> {
 	const queryParameters = new SvelteURLSearchParams();
-	for (const categoryId of categoryIds) queryParameters.append('categoryId', String(categoryId));
 	if (rank !== undefined) queryParameters.set('rank', rank);
 	const encodedQueryParameters = queryParameters.toString();
 	const networkCall: NetworkCall<GetDatedUntrashedDoneTasksResponse> = await jsonGetWithoutBodyWithResponse(

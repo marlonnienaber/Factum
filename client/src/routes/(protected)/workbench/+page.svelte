@@ -1,12 +1,10 @@
 <script lang="ts">
-	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
 	import ProgressBar from '$lib/components/shared/progress-bar.svelte';
 	import Task from '$lib/components/taskDisplay/task.svelte';
 	import { taskService } from '$lib/services/task-service.svelte';
-	import { categoryStore } from '$lib/stores/category-store.svelte';
 	import { datedUntrashedDoneTaskStore } from '$lib/stores/dated-untrashed-done-task-store.svelte';
 	import { datedUntrashedOpenTaskStore } from '$lib/stores/dated-untrashed-open-task-store.svelte';
 	import { todayProgressStore } from '$lib/stores/today-progress-store.svelte';
@@ -19,7 +17,6 @@
 	import {
 		CalendarChevronsRight,
 		Dna,
-		Ghost,
 		MousePointer2,
 		PencilSparkles,
 		Plus,
@@ -44,7 +41,6 @@
 	let dragging = $state(false);
 	let selectionEnabled = $state(false);
 	let selectedTaskIds = $state<number[]>([]);
-	let unselectedCategoryIds = $state<number[]>([]);
 	let openTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedOpenTaskStore.todayTasks]);
 	let doneTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedDoneTaskStore.todayTasks]);
 	const allSelectedTasksOpen = $derived(areAllSelectedTasksOpen());
@@ -178,35 +174,17 @@
 		}
 	}
 
-	function handleCategorySelectionChange(nextUnselectedCategoryIds: number[]): void {
-		unselectedCategoryIds = nextUnselectedCategoryIds;
-		const selectedCategoryIds = getSelectedCategoryIds();
-		if (selectedCategoryIds.length === 0) {
-			datedUntrashedOpenTaskStore.clearTodayTasksPages();
-			datedUntrashedDoneTaskStore.clearTodayTasksPages();
-		} else {
-			void taskService.fetchDatedUntrashedOpenTodayTasks(undefined, selectedCategoryIds);
-			void taskService.fetchDatedUntrashedDoneTodayTasks(undefined, selectedCategoryIds);
-		}
-	}
-
-	function getSelectedCategoryIds(): number[] {
-		return categoryStore.categories
-			.filter((category) => !unselectedCategoryIds.includes(category.id))
-			.map((category) => category.id);
-	}
-
 	function loadMoreOpenTasks(): Promise<void> | undefined {
 		const lastLoadedTask = datedUntrashedOpenTaskStore.todayTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
-			return taskService.fetchDatedUntrashedOpenTodayTasks(lastLoadedTask.rank, getSelectedCategoryIds());
+			return taskService.fetchDatedUntrashedOpenTodayTasks(lastLoadedTask.rank);
 		}
 	}
 
 	function loadMoreDoneTasks(): Promise<void> | undefined {
 		const lastLoadedTask = datedUntrashedDoneTaskStore.todayTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
-			return taskService.fetchDatedUntrashedDoneTodayTasks(lastLoadedTask.rank, getSelectedCategoryIds());
+			return taskService.fetchDatedUntrashedDoneTodayTasks(lastLoadedTask.rank);
 		}
 	}
 
@@ -265,19 +243,7 @@
 				</Button>
 			{/if}
 		</div>
-		<section class="category-selection-section">
-			<h1>Category Filter</h1>
-			<div class="category-filter-container">
-				{#if categoryStore.categories.length === 0}
-					<div class="no-categories">
-						<Ghost size={40} aria-hidden="true" />
-						<span>No Categories Available</span>
-					</div>
-				{:else}
-					<CategoryFilter {unselectedCategoryIds} onSelectionChange={handleCategorySelectionChange} />
-				{/if}
-			</div>
-		</section>
+		<section class="placeholder-section" aria-hidden="true"></section>
 		<section class="progress-section">
 			<h1>Progress</h1>
 			<div class="progress-content">
@@ -419,35 +385,11 @@
 				}
 			}
 
-			.category-selection-section {
-				display: grid;
-				grid-template-rows: auto minmax(0, 1fr);
+			.placeholder-section {
 				min-height: 0;
 				box-sizing: border-box;
-				padding: 0.75rem;
-				row-gap: 0.75rem;
 				border: 1px solid var(--border);
 				border-radius: 0.75rem;
-
-				.category-filter-container {
-					display: flex;
-					align-items: safe center;
-					justify-content: center;
-					min-height: 0;
-
-					.no-categories {
-						display: flex;
-						flex-direction: column;
-						align-items: center;
-						gap: 0.75rem;
-						color: var(--text);
-						font-size: 0.875rem;
-
-						span {
-							color: var(--text-subtle);
-						}
-					}
-				}
 			}
 
 			.progress-section {

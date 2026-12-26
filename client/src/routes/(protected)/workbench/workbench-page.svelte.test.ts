@@ -601,30 +601,6 @@ describe('workbench page tests', () => {
 			});
 		});
 
-		describe('filtering', () => {
-			it('applies category filter', async () => {
-				const openTasks = [testData.openPartition.secondTask, testData.openPartition.thirdTask];
-				const doneTasks = [testData.donePartition.thirdTask];
-				mockFilterResponses(openTasks, doneTasks);
-
-				const page = render(Page);
-				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
-				await userEvent.click(excludePersonalButtons[0]!);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-				expectRequestUrl(fetchMock, '/api/tasks/dated-untrashed-open-today?categoryId=8');
-				expectRequestMethod(fetchMock, 'GET');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expectRequestUrl(fetchMock, '/api/tasks/dated-untrashed-done-today?categoryId=8', 1);
-				expectRequestMethod(fetchMock, 'GET', 1);
-				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
-				expectRequestBody(fetchMock, undefined, 1);
-				expect(datedUntrashedOpenTaskStore.todayTasks).toEqual(openTasks);
-				expect(datedUntrashedDoneTaskStore.todayTasks).toEqual(doneTasks);
-			});
-		});
-
 		describe('infinite scroll', () => {
 			it('does not enable infinite scrolling for exhausted partitions', () => {
 				const page = render(Page);
@@ -1138,7 +1114,7 @@ describe('workbench page tests', () => {
 		});
 
 		describe('infinite scroll', () => {
-			it('loads more open tasks without applied filters', async () => {
+			it('loads more open tasks', async () => {
 				const nextTaskResponse = {
 					id: 7,
 					categoryId: personalCategory.id,
@@ -1177,50 +1153,7 @@ describe('workbench page tests', () => {
 				expect(datedUntrashedDoneTaskStore.todayTasks).toEqual(existingDoneTasks);
 			});
 
-			it('loads more open tasks with applied filters', async () => {
-				const filteredOpenTasks = [testData.openPartition.secondTask, testData.openPartition.thirdTask];
-				const filteredDoneTasks = [testData.donePartition.thirdTask];
-				mockFilterResponses(filteredOpenTasks, filteredDoneTasks, true);
-
-				const page = render(Page);
-				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
-				await userEvent.click(excludePersonalButtons[0]!);
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-				fetchMock.mockClear();
-
-				const nextTaskResponse = {
-					id: 7,
-					categoryId: workCategory.id,
-					title: "Prepare tomorrow's stand-up notes",
-					date: todayDate.toString(),
-					rank: generateKeyBetween(testData.openPartition.thirdTask.rank, undefined)
-				};
-				const nextTask: DatedUntrashedOpenTaskResponse = {
-					...nextTaskResponse,
-					date: todayDate,
-					done: false
-				};
-				const resolveFetch = mockPendingFetch(fetchMock);
-				const openTaskColumn = getTaskColumn(page, 'Open');
-				intersectionObserverMock.enterNode(getLoadingSentinel(openTaskColumn));
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-open-today');
-				expectRequestMethod(fetchMock, 'GET');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expect(getRequestSearchParameter(fetchMock, 'categoryId')).toBe(String(workCategory.id));
-				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.openPartition.thirdTask.rank);
-
-				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
-
-				await waitFor(() => expect(datedUntrashedOpenTaskStore.todayTasks).toContainEqual(nextTask));
-				expect(datedUntrashedOpenTaskStore.todayTasksHasMore).toBe(false);
-				expectTaskToBePresent(openTaskColumn, nextTask.title, nextTask.description, workCategory.title);
-				expect(openTaskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-			});
-
-			it('loads more done tasks without applied filters', async () => {
+			it('loads more done tasks', async () => {
 				const nextTaskResponse = {
 					id: 7,
 					categoryId: personalCategory.id,
@@ -1257,49 +1190,6 @@ describe('workbench page tests', () => {
 				expectTaskToBePresent(doneTaskColumn, nextTask.title, nextTask.description, personalCategory.title);
 				expect(doneTaskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 				expect(datedUntrashedOpenTaskStore.todayTasks).toEqual(existingOpenTasks);
-			});
-
-			it('loads more done tasks with applied filters', async () => {
-				const filteredOpenTasks = [testData.openPartition.secondTask, testData.openPartition.thirdTask];
-				const filteredDoneTasks = [testData.donePartition.thirdTask];
-				mockFilterResponses(filteredOpenTasks, filteredDoneTasks, true);
-
-				const page = render(Page);
-				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
-				await userEvent.click(excludePersonalButtons[0]!);
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-				fetchMock.mockClear();
-
-				const nextTaskResponse = {
-					id: 7,
-					categoryId: workCategory.id,
-					title: 'Publish the weekly status update',
-					date: todayDate.toString(),
-					rank: generateKeyBetween(testData.donePartition.thirdTask.rank, undefined)
-				};
-				const nextTask: DatedUntrashedDoneTaskResponse = {
-					...nextTaskResponse,
-					date: todayDate,
-					done: true
-				};
-				const resolveFetch = mockPendingFetch(fetchMock);
-				const doneTaskColumn = getTaskColumn(page, 'Done');
-				intersectionObserverMock.enterNode(getLoadingSentinel(doneTaskColumn));
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-done-today');
-				expectRequestMethod(fetchMock, 'GET');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expect(getRequestSearchParameter(fetchMock, 'categoryId')).toBe(String(workCategory.id));
-				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.donePartition.thirdTask.rank);
-
-				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
-
-				await waitFor(() => expect(datedUntrashedDoneTaskStore.todayTasks).toContainEqual(nextTask));
-				expect(datedUntrashedDoneTaskStore.todayTasksHasMore).toBe(false);
-				expectTaskToBePresent(doneTaskColumn, nextTask.title, nextTask.description, workCategory.title);
-				expect(doneTaskColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 			});
 
 			it('disables infinite scrolling while a task is being dragged', async () => {
@@ -1453,25 +1343,6 @@ function expectTaskToBePresent(
 	expect(task).toBeInTheDocument();
 	if (description !== undefined) expect(taskContent.getByText(description)).toBeInTheDocument();
 	expect(taskContent.getByText(categoryName)).toBeInTheDocument();
-}
-
-function mockFilterResponses(
-	openTasks: DatedUntrashedOpenTaskResponse[],
-	doneTasks: DatedUntrashedDoneTaskResponse[],
-	hasMore = false
-): void {
-	const serializeTasks = (tasks: (DatedUntrashedOpenTaskResponse | DatedUntrashedDoneTaskResponse)[]) =>
-		tasks.map((task) => ({
-			id: task.id,
-			categoryId: task.categoryId,
-			title: task.title,
-			description: task.description,
-			date: task.date.toString(),
-			rank: task.rank
-		}));
-	const openTasksResponse = getResponse({ tasks: serializeTasks(openTasks), hasMore });
-	const doneTasksResponse = getResponse({ tasks: serializeTasks(doneTasks), hasMore });
-	fetchMock.mockResolvedValueOnce(openTasksResponse).mockResolvedValueOnce(doneTasksResponse);
 }
 
 function getTaskColumn(page: RenderResult<typeof Page>, heading: string): HTMLElement {
