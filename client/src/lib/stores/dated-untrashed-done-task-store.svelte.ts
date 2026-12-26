@@ -11,11 +11,11 @@ function addOrUpdateTasks(tasks: DatedUntrashedDoneTaskResponse[]): void {
 	const currentDate = today(getLocalTimeZone());
 	const ids = new Set(tasks.map((task) => task.id));
 
-	allTasks = unionAndSort(allTasks, tasks, { type: 'dateDescending' });
+	allTasks = unionAndSort(allTasks, tasks, 'dateDescRankAsc');
 
 	const todayTasksWithoutChangedTasks = todayTasks.filter((task) => !ids.has(task.id));
 	const newTodayTasks = tasks.filter((task) => task.date.compare(currentDate) === 0);
-	todayTasks = unionAndSort(todayTasksWithoutChangedTasks, newTodayTasks, { type: 'dateDescending' });
+	todayTasks = unionAndSort(todayTasksWithoutChangedTasks, newTodayTasks, 'dateDescRankAsc');
 }
 
 function addOrUpdateTask(task: DatedUntrashedDoneTaskResponse): void {
@@ -33,12 +33,12 @@ function removeTasks(ids: number[]): void {
 }
 
 function addTodayTasksPage(tasks: DatedUntrashedDoneTaskResponse[], pageHasMore: boolean): void {
-	todayTasks = unionAndSort(todayTasks, tasks, { type: 'dateDescending' });
+	todayTasks = unionAndSort(todayTasks, tasks, 'dateDescRankAsc');
 	todayTasksHasMore = pageHasMore;
 }
 
 function addAllTasksPage(tasks: DatedUntrashedDoneTaskResponse[], pageHasMore: boolean): void {
-	allTasks = unionAndSort(allTasks, tasks, { type: 'dateDescending' });
+	allTasks = unionAndSort(allTasks, tasks, 'dateDescRankAsc');
 	allTasksHasMore = pageHasMore;
 }
 
