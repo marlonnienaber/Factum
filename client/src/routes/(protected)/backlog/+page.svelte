@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CalendarDays, Ghost, MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
+	import { CalendarDayLast, Ghost, MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
 	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
 	import { categoryStore } from '$lib/stores/category-store.svelte';
 	import Button from '$lib/components/shared/button.svelte';
@@ -115,7 +115,7 @@
 			}
 		];
 		if (!('date' in task)) {
-			const todayAction = { label: 'Today', icon: CalendarDays, onclick: () => moveTaskToToday(task) };
+			const todayAction = { label: 'Today', icon: CalendarDayLast, onclick: () => moveTaskToToday(task) };
 			actions.unshift(todayAction);
 		}
 		return actions;
