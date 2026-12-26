@@ -34,10 +34,6 @@ import {
 } from '$lib/types/responses/get-dated-untrashed-open-tasks-response';
 import { GetUndatedTasksResponseSchema, type GetUndatedTasksResponse } from '$lib/types/responses/get-undated-tasks-response';
 import { GetTrashedTasksResponseSchema, type GetTrashedTasksResponse } from '$lib/types/responses/get-trashed-tasks-response';
-import {
-	GetTrashedTasksExistResponseSchema,
-	type GetTrashedTasksExistResponse
-} from '$lib/types/responses/get-trashed-tasks-exist-response';
 import { GetTodayProgressResponseSchema, type GetTodayProgressResponse } from '$lib/types/responses/get-today-progress-response';
 import {
 	GetSchedulingStateResponseSchema,
@@ -188,16 +184,6 @@ async function fetchTrashedTasks(
 			trashedTaskStore.clearPages();
 		}
 		trashedTaskStore.addPage(networkCall.result.tasks, networkCall.result.hasMore);
-	}
-}
-
-async function fetchTrashedTasksExist(): Promise<void> {
-	const networkCall: NetworkCall<GetTrashedTasksExistResponse> = await jsonGetWithoutBodyWithResponse(
-		'/api/tasks/trashed/exists',
-		GetTrashedTasksExistResponseSchema
-	);
-	if (networkCall.status === 'success') {
-		trashedTaskStore.setTrashedTasksExist(networkCall.result.trashedTasksExist);
 	}
 }
 
@@ -537,7 +523,6 @@ async function restoreTask(id: number): Promise<void> {
 	const nextState = { date: task.date, done: task.done, trashed: false };
 	applyTaskTransition(previousState, nextState);
 
-	await fetchTrashedTasksExist();
 	trashedTaskStore.removeTask(id);
 	if (task.done && task.date !== undefined) {
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
@@ -578,16 +563,7 @@ async function deleteTrashedTask(id: number): Promise<void> {
 	const networkCall = await jsonDeleteWithoutBodyWithoutResponse(`/api/tasks/${id}`);
 	if (networkCall.status !== 'success') return;
 
-	await fetchTrashedTasksExist();
 	trashedTaskStore.removeTask(id);
-}
-
-async function deleteTrashedTasks(): Promise<void> {
-	if (!trashedTaskStore.trashedTasksExist) return;
-	const networkCall = await jsonDeleteWithoutBodyWithoutResponse('/api/tasks/trashed');
-	if (networkCall.status !== 'success') return;
-
-	trashedTaskStore.reset();
 }
 
 async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Promise<void> {
@@ -627,7 +603,6 @@ async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Pro
 		return;
 	}
 	if (!request.trashed && trashedTask !== undefined && request.date !== undefined) {
-		await fetchTrashedTasksExist();
 		trashedTaskStore.removeTask(id);
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
 			...trashedTask,
@@ -689,7 +664,6 @@ export const taskService = {
 	fetchDatedUntrashedDoneTodayTasks,
 	fetchDatedUntrashedOpenTasks,
 	fetchTrashedTasks,
-	fetchTrashedTasksExist,
 	fetchTodayProgress,
 	fetchSchedulingState,
 	createTask,
@@ -701,6 +675,5 @@ export const taskService = {
 	trashTasks,
 	restoreTask,
 	deleteTrashedTask,
-	deleteTrashedTasks,
 	dragAndDropTask
 };

@@ -2,7 +2,6 @@
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
-	import EmptyTrashDialog from '$lib/components/archive/empty-trash-dialog.svelte';
 	import TimeFilter from '$lib/components/archive/time-filter.svelte';
 	import Popover from '$lib/components/shared/popover.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
@@ -28,7 +27,6 @@
 	const todayDate = today(getLocalTimeZone());
 
 	let taskDialogOpen = $state(false);
-	let emptyTrashDialogOpen = $state(false);
 	let taskDialogTask = $state<DatedUntrashedDoneTaskResponse | TrashedTaskResponse>();
 	let taskDialogDefaults = $state<Partial<CreateTaskRequest>>();
 	let dragging = $state(false);
@@ -37,7 +35,6 @@
 	let unselectedCategoryIds = $state<number[]>([]);
 	let startDate = $state<DateValue>();
 	let endDate = $state<DateValue>();
-	const filtersApplied = $derived(unselectedCategoryIds.length > 0 || startDate !== undefined || endDate !== undefined);
 	let trashedTaskDragItems = $state<TaskDragItem[]>([...trashedTaskStore.trashedTasks]);
 	let dateKeyToUntrashedTaskDragItemsRecord = $state<Record<string, TaskDragItem[]>>(
 		createDateKeyToUntrashedTaskDragItemsRecord()
@@ -211,14 +208,6 @@
 		if (trashed) cancelTaskSelection();
 	}
 
-	async function requestEmptyTrash(): Promise<void> {
-		if (filtersApplied) {
-			emptyTrashDialogOpen = true;
-		} else {
-			await taskService.deleteTrashedTasks();
-		}
-	}
-
 	function updateTaskSelection(taskId: number, selected: boolean): void {
 		if (selected && !selectedTaskIds.includes(taskId)) {
 			selectedTaskIds = [...selectedTaskIds, taskId];
@@ -256,12 +245,6 @@
 					Select Tasks
 					{#snippet trailingIcon()}<MousePointer2 size={17} aria-hidden="true" />{/snippet}
 				</Button>
-				{#if trashedTaskStore.trashedTasksExist}
-					<Button variant="danger" onclick={requestEmptyTrash}>
-						Empty Trash
-						{#snippet trailingIcon()}<Trash2 size={17} aria-hidden="true" />{/snippet}
-					</Button>
-				{/if}
 			{/if}
 		</div>
 		<section class="category-selection-section">
@@ -360,7 +343,6 @@
 </div>
 
 <TaskDialog bind:open={taskDialogOpen} bind:task={taskDialogTask} defaults={taskDialogDefaults} />
-<EmptyTrashDialog bind:open={emptyTrashDialogOpen} />
 
 <style lang="scss">
 	.frame {

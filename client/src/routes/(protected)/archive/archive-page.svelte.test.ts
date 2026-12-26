@@ -415,9 +415,8 @@ describe('archive page tests', () => {
 				const category = categories.find((category) => category.id === task.categoryId)!;
 				const restoredRank = generateNKeysBetween(undefined, undefined, 1)[0];
 
-				fetchMock
-					.mockResolvedValueOnce(getResponse({ rank: restoredRank }))
-					.mockResolvedValueOnce(getResponse({ trashedTasksExist: true }));
+				const response = getResponse({ rank: restoredRank });
+				fetchMock.mockResolvedValue(response);
 
 				const page = render(Page);
 				const moreOptionsButton = page.getByRole('button', { name: `More options for "${task.title}"` });
@@ -425,28 +424,21 @@ describe('archive page tests', () => {
 				const restoreButton = await page.findByRole('button', { name: 'Restore' });
 				await userEvent.click(restoreButton);
 
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 				expectRequestUrl(fetchMock, `/api/tasks/${task.id}/restore`);
 				expectRequestMethod(fetchMock, 'PATCH');
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, undefined);
-				expectRequestUrl(fetchMock, '/api/tasks/trashed/exists', 1);
-				expectRequestMethod(fetchMock, 'GET', 1);
-				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
-				expectRequestBody(fetchMock, undefined, 1);
 				const completedTaskList = page.getByLabelText(`Completed tasks dated ${testData.pastCompletedPartitionLabel}`);
 				const trashedTaskList = page.getByLabelText('Trashed tasks');
 				expectTaskToBePresent(completedTaskList, task.title, task.description, category.title);
 				expectTaskNotToBePresent(trashedTaskList, task.title);
-				expect(trashedTaskStore.trashedTasksExist).toBe(true);
 			});
 
 			it('deletes task', async () => {
 				const task = testData.trashedPartition.datedDoneTask;
 
-				fetchMock
-					.mockResolvedValueOnce(new Response(null, { status: 204 }))
-					.mockResolvedValueOnce(getResponse({ trashedTasksExist: true }));
+				fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
 				const page = render(Page);
 				const moreOptionsButton = page.getByRole('button', { name: `More options for "${task.title}"` });
@@ -454,78 +446,14 @@ describe('archive page tests', () => {
 				const deleteButton = await page.findByRole('button', { name: 'Delete' });
 				await userEvent.click(deleteButton);
 
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 				expectRequestUrl(fetchMock, `/api/tasks/${task.id}`);
 				expectRequestMethod(fetchMock, 'DELETE');
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, undefined);
-				expectRequestUrl(fetchMock, '/api/tasks/trashed/exists', 1);
-				expectRequestMethod(fetchMock, 'GET', 1);
-				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
-				expectRequestBody(fetchMock, undefined, 1);
 				const trashedTaskList = page.getByLabelText('Trashed tasks');
 				expectTaskNotToBePresent(trashedTaskList, task.title);
 				expect(trashedTaskStore.trashedTasks).not.toContainEqual(task);
-				expect(trashedTaskStore.trashedTasksExist).toBe(true);
-			});
-		});
-
-		describe('empty trash', () => {
-			it('successfully empties trash without applied filters', async () => {
-				fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-
-				const page = render(Page);
-				const emptyTrashButton = page.getByRole('button', { name: 'Empty Trash' });
-				await userEvent.click(emptyTrashButton);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestUrl(fetchMock, '/api/tasks/trashed');
-				expectRequestMethod(fetchMock, 'DELETE');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				for (const task of testData.trashedPartition.tasks) expectTaskNotToBePresent(page.container, task.title);
-				expect(trashedTaskStore.trashedTasks).toHaveLength(0);
-				expect(trashedTaskStore.trashedTasksExist).toBe(false);
-				expect(page.queryByRole('button', { name: 'Empty Trash' })).not.toBeInTheDocument();
-			});
-
-			it('successfully empties trash with applied filters', async () => {
-				fetchMock
-					.mockResolvedValueOnce(getResponse({ tasks: [], hasMore: false }))
-					.mockResolvedValueOnce(getResponse({ tasks: [], hasMore: false }))
-					.mockResolvedValueOnce(new Response(null, { status: 204 }));
-
-				const page = render(Page);
-				const excludePersonalButtons = page.getAllByRole('button', { name: 'Exclude Personal' });
-				await userEvent.click(excludePersonalButtons[0]!);
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-				const emptyTrashButton = page.getByRole('button', { name: 'Empty Trash' });
-				await userEvent.click(emptyTrashButton);
-
-				const emptyTrashDialog = page.getByRole('dialog', { name: 'Empty Trash?' });
-				expect(emptyTrashDialog).toHaveTextContent(
-					'Emptying the trash will permanently delete all trashed tasks, including tasks hidden by these filters.'
-				);
-				const deleteAllButton = within(emptyTrashDialog).getByRole('button', { name: 'Delete All' });
-				await userEvent.click(deleteAllButton);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
-				expectRequestUrl(fetchMock, '/api/tasks/trashed', 2);
-				expectRequestMethod(fetchMock, 'DELETE', 2);
-				expectRequestCredentialsMode(fetchMock, 'same-origin', 2);
-				expectRequestBody(fetchMock, undefined, 2);
-				expect(page.queryByRole('dialog', { name: 'Empty Trash?' })).not.toBeInTheDocument();
-				expect(trashedTaskStore.trashedTasks).toHaveLength(0);
-				expect(trashedTaskStore.trashedTasksExist).toBe(false);
-				expect(page.queryByRole('button', { name: 'Empty Trash' })).not.toBeInTheDocument();
-			});
-
-			it('hides empty trash if there are no trashed tasks', () => {
-				trashedTaskStore.reset();
-
-				const page = render(Page);
-
-				expect(page.queryByRole('button', { name: 'Empty Trash' })).not.toBeInTheDocument();
 			});
 		});
 
@@ -837,8 +765,7 @@ describe('archive page tests', () => {
 					it('moves a task to the first index', async () => {
 						const expectedRank = generateKeyBetween(undefined, testData.futureCompletedPartition.firstTask.rank);
 						const response = getResponse({ rank: expectedRank });
-						const trashedTasksExistResponse = getResponse({ trashedTasksExist: true });
-						fetchMock.mockResolvedValueOnce(response).mockResolvedValueOnce(trashedTasksExistResponse);
+						fetchMock.mockResolvedValue(response);
 
 						const page = render(Page);
 						const sourceTaskList = page.getByLabelText('Trashed tasks');
@@ -846,7 +773,7 @@ describe('archive page tests', () => {
 						const reorderedTasks = [testData.trashedPartition.datedDoneTask, ...testData.futureCompletedPartition.tasks];
 						await dropTask(destinationTaskList, reorderedTasks, testData.trashedPartition.datedDoneTask.id);
 
-						await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+						await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 						const requestBody = JSON.stringify({
 							date: testData.futureCompletedPartitionDate.toString(),
 							done: true,
@@ -857,10 +784,6 @@ describe('archive page tests', () => {
 						expectRequestCredentialsMode(fetchMock, 'same-origin');
 						expectRequestBody(fetchMock, requestBody);
 						expectRequestContentType(fetchMock, 'application/json');
-						expectRequestUrl(fetchMock, '/api/tasks/trashed/exists', 1);
-						expectRequestMethod(fetchMock, 'GET', 1);
-						expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
-						expectRequestBody(fetchMock, undefined, 1);
 						expectTaskOrder(destinationTaskList, reorderedTasks);
 						await waitFor(() => expectTaskNotToBePresent(sourceTaskList, testData.trashedPartition.datedDoneTask.title));
 					});
@@ -871,8 +794,7 @@ describe('archive page tests', () => {
 							testData.futureCompletedPartition.secondTask.rank
 						);
 						const response = getResponse({ rank: expectedRank });
-						const trashedTasksExistResponse = getResponse({ trashedTasksExist: true });
-						fetchMock.mockResolvedValueOnce(response).mockResolvedValueOnce(trashedTasksExistResponse);
+						fetchMock.mockResolvedValue(response);
 
 						const page = render(Page);
 						const sourceTaskList = page.getByLabelText('Trashed tasks');
@@ -885,7 +807,7 @@ describe('archive page tests', () => {
 						];
 						await dropTask(destinationTaskList, reorderedTasks, testData.trashedPartition.datedDoneTask.id);
 
-						await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+						await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 						const requestBody = JSON.stringify({
 							date: testData.futureCompletedPartitionDate.toString(),
 							done: true,
@@ -897,10 +819,6 @@ describe('archive page tests', () => {
 						expectRequestCredentialsMode(fetchMock, 'same-origin');
 						expectRequestBody(fetchMock, requestBody);
 						expectRequestContentType(fetchMock, 'application/json');
-						expectRequestUrl(fetchMock, '/api/tasks/trashed/exists', 1);
-						expectRequestMethod(fetchMock, 'GET', 1);
-						expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
-						expectRequestBody(fetchMock, undefined, 1);
 						expectTaskOrder(destinationTaskList, reorderedTasks);
 						await waitFor(() => expectTaskNotToBePresent(sourceTaskList, testData.trashedPartition.datedDoneTask.title));
 					});
@@ -908,8 +826,7 @@ describe('archive page tests', () => {
 					it('moves a task to the last index', async () => {
 						const expectedRank = generateKeyBetween(testData.futureCompletedPartition.thirdTask.rank, undefined);
 						const response = getResponse({ rank: expectedRank });
-						const trashedTasksExistResponse = getResponse({ trashedTasksExist: true });
-						fetchMock.mockResolvedValueOnce(response).mockResolvedValueOnce(trashedTasksExistResponse);
+						fetchMock.mockResolvedValue(response);
 
 						const page = render(Page);
 						const sourceTaskList = page.getByLabelText('Trashed tasks');
@@ -917,7 +834,7 @@ describe('archive page tests', () => {
 						const reorderedTasks = [...testData.futureCompletedPartition.tasks, testData.trashedPartition.datedDoneTask];
 						await dropTask(destinationTaskList, reorderedTasks, testData.trashedPartition.datedDoneTask.id);
 
-						await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+						await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 						const requestBody = JSON.stringify({
 							date: testData.futureCompletedPartitionDate.toString(),
 							done: true,
@@ -929,10 +846,6 @@ describe('archive page tests', () => {
 						expectRequestCredentialsMode(fetchMock, 'same-origin');
 						expectRequestBody(fetchMock, requestBody);
 						expectRequestContentType(fetchMock, 'application/json');
-						expectRequestUrl(fetchMock, '/api/tasks/trashed/exists', 1);
-						expectRequestMethod(fetchMock, 'GET', 1);
-						expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
-						expectRequestBody(fetchMock, undefined, 1);
 						expectTaskOrder(destinationTaskList, reorderedTasks);
 						await waitFor(() => expectTaskNotToBePresent(sourceTaskList, testData.trashedPartition.datedDoneTask.title));
 					});

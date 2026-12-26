@@ -77,10 +77,6 @@ type GetTrashedTasksResponse struct {
 	HasMore bool                  `json:"hasMore"`
 }
 
-type GetTrashedTasksExistResponse struct {
-	TrashedTasksExist bool `json:"trashedTasksExist"`
-}
-
 type GetTodayProgressResponse struct {
 	OpenTaskCount int64 `db:"open_task_count" json:"openTaskCount"`
 	DoneTaskCount int64 `db:"done_task_count" json:"doneTaskCount"`

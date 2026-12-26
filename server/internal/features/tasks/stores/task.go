@@ -25,7 +25,6 @@ var (
 	ErrCategoryNotFound      = errors.New("no category exists for the given id")
 	ErrTaskNotFound          = errors.New("no task exists for the given id and user id")
 	ErrTaskRankAlreadyExists = errors.New("task rank already exists in the target task list")
-	ErrNoTrashedTasks        = errors.New("no trashed tasks exist for the given user id")
 )
 
 type TaskStore struct {
@@ -36,25 +35,6 @@ func NewTaskStore(db *sqlx.DB) *TaskStore {
 	return &TaskStore{
 		db: db,
 	}
-}
-
-func (store *TaskStore) DoTrashedTasksExist(ctx context.Context, userId int64) (bool, error) {
-	errorTraceMessage := "checking whether trashed tasks exist failed"
-
-	var trashedTasksExist bool
-	err := store.db.GetContext(ctx, &trashedTasksExist, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM tasks
-			WHERE user_id = $1
-			  AND trashed = TRUE
-		)
-	`, userId)
-	if err != nil {
-		return false, fmt.Errorf("%s: %w", errorTraceMessage, err)
-	}
-
-	return trashedTasksExist, nil
 }
 
 func (store *TaskStore) GetTodayProgress(ctx context.Context, userId int64, today shared.Date) (*transport.GetTodayProgressResponse, error) {
@@ -113,28 +93,6 @@ func (store *TaskStore) DeleteTrashedTask(ctx context.Context, transaction *sqlx
 	}
 	if rowsAffected == 0 {
 		return ErrTaskNotFound
-	}
-
-	return nil
-}
-
-func (store *TaskStore) DeleteTrashedTasks(ctx context.Context, userId int64) error {
-	errorTraceMessage := "deleting trashed tasks failed"
-
-	result, err := store.db.ExecContext(ctx, `
-		DELETE FROM tasks
-		WHERE user_id = $1
-		  AND trashed = TRUE
-	`, userId)
-	if err != nil {
-		return fmt.Errorf("%s: %w", errorTraceMessage, err)
-	}
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("%s: %w", errorTraceMessage, err)
-	}
-	if rowsAffected == 0 {
-		return ErrNoTrashedTasks
 	}
 
 	return nil
