@@ -1731,7 +1731,7 @@ function expectSchedulingInformation(
 	pendingTaskCount: number | string,
 	scheduledTaskCount: number | string
 ): void {
-	const schedulingSection = getTaskColumn(page, 'Scheduling');
+	const schedulingSection = getTaskColumn(page, 'Counts');
 	const schedulingSectionContent = within(schedulingSection);
 	const pendingTaskCountContainer = schedulingSectionContent.getByText('pending').parentElement;
 	const scheduledTaskCountContainer = schedulingSectionContent.getByText('scheduled').parentElement;

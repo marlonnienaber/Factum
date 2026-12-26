@@ -981,7 +981,7 @@ describe('workbench page tests', () => {
 
 				const page = render(Page);
 
-				const progressSection = getTaskColumn(page, 'Progress');
+				const progressSection = getTaskColumn(page, 'Counts');
 				const progressSectionContent = within(progressSection);
 				const openTaskCountContainer = progressSectionContent.getByText('open').parentElement;
 				const doneTaskCountContainer = progressSectionContent.getByText('done').parentElement;
@@ -1393,19 +1393,21 @@ function expectProgressInformation(
 	doneTaskCount: number,
 	completionPercentage: number
 ): void {
-	const progressSection = getTaskColumn(page, 'Progress');
+	const progressSection = getTaskColumn(page, 'Counts');
 	const progressSectionContent = within(progressSection);
 	const openTaskCountContainer = progressSectionContent.getByText('open').parentElement;
 	const doneTaskCountContainer = progressSectionContent.getByText('done').parentElement;
-	const progressBar = progressSectionContent.getByRole('progressbar', { name: "Today's task completion" });
+	const completionSection = getTaskColumn(page, 'Progress');
+	const completionSectionContent = within(completionSection);
+	const progressGauge = completionSectionContent.getByRole('progressbar', { name: "Today's task completion" });
 	const totalTaskCount = openTaskCount + doneTaskCount;
 	const expectedValueText = `${completionPercentage}% (${doneTaskCount} of ${totalTaskCount} tasks done)`;
 
 	expect(openTaskCountContainer).toHaveTextContent(`${openTaskCount} open`);
 	expect(doneTaskCountContainer).toHaveTextContent(`${doneTaskCount} done`);
-	expect(progressBar).toHaveAttribute('aria-valuenow', String(completionPercentage));
-	expect(progressBar).toHaveAttribute('aria-valuetext', expectedValueText);
-	expect(progressSectionContent.getByText(`${completionPercentage}%`)).toBeInTheDocument();
+	expect(progressGauge).toHaveAttribute('aria-valuenow', String(completionPercentage));
+	expect(progressGauge).toHaveAttribute('aria-valuetext', expectedValueText);
+	expect(completionSectionContent.getByText(`${completionPercentage}%`)).toBeInTheDocument();
 }
 
 function addTasksExceedingMaximumBatchSize(): string[] {

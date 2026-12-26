@@ -2,7 +2,7 @@
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
-	import ProgressBar from '$lib/components/shared/progress-bar.svelte';
+	import ProgressGauge from '$lib/components/shared/progress-gauge.svelte';
 	import Task from '$lib/components/taskDisplay/task.svelte';
 	import { taskService } from '$lib/services/task-service.svelte';
 	import { datedUntrashedDoneTaskStore } from '$lib/stores/dated-untrashed-done-task-store.svelte';
@@ -243,27 +243,27 @@
 				</Button>
 			{/if}
 		</div>
-		<section class="placeholder-section" aria-hidden="true"></section>
-		<section class="progress-section">
+		<section class="completion-section">
 			<h1>Progress</h1>
+			<div class="completion-content">
+				<ProgressGauge
+					percentage={completionPercentage}
+					label="Today's task completion"
+					valueText={`${completionPercentage}% (${todayProgressStore.doneTaskCount} of ${totalTaskCount} tasks done)`}
+				/>
+			</div>
+		</section>
+		<section class="progress-section">
+			<h1>Counts</h1>
 			<div class="progress-content">
-				<div class="progress-counts">
-					<div class="progress-count">
-						<span class="progress-count-value">{paddedOpenTaskCount}</span>
-						<span class="progress-count-label">open</span>
-					</div>
-					<div class="progress-count-divider"></div>
-					<div class="progress-count">
-						<span class="progress-count-value">{paddedDoneTaskCount}</span>
-						<span class="progress-count-label">done</span>
-					</div>
+				<div class="progress-count">
+					<span class="progress-count-value">{paddedOpenTaskCount}</span>
+					<span class="progress-count-label">open</span>
 				</div>
-				<div class="progress-bar-wrapper">
-					<ProgressBar
-						percentage={completionPercentage}
-						label="Today's task completion"
-						valueText={`${completionPercentage}% (${todayProgressStore.doneTaskCount} of ${totalTaskCount} tasks done)`}
-					/>
+				<div class="progress-count-divider"></div>
+				<div class="progress-count">
+					<span class="progress-count-value">{paddedDoneTaskCount}</span>
+					<span class="progress-count-label">done</span>
 				</div>
 			</div>
 		</section>
@@ -385,11 +385,22 @@
 				}
 			}
 
-			.placeholder-section {
+			.completion-section {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr);
 				min-height: 0;
 				box-sizing: border-box;
+				padding: 0.75rem;
+				row-gap: 0.75rem;
 				border: 1px solid var(--border);
 				border-radius: 0.75rem;
+
+				.completion-content {
+					align-self: center;
+					justify-self: center;
+					width: min(16rem, calc(100% - 2rem));
+					min-height: 0;
+				}
 			}
 
 			.progress-section {
@@ -403,54 +414,40 @@
 				border-radius: 0.75rem;
 
 				.progress-content {
-					display: flex;
-					flex-direction: column;
-					justify-content: center;
-					gap: 1.5rem;
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+					align-items: center;
+					align-self: center;
 					justify-self: center;
-					width: min(19rem, 100%);
+					column-gap: 3rem;
+					width: min(20rem, calc(100% - 2rem));
 					min-height: 0;
 
-					.progress-counts {
-						display: grid;
-						grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+					.progress-count {
+						display: flex;
+						flex-direction: column;
 						align-items: center;
-						align-self: center;
-						column-gap: 3rem;
-						width: calc(100% - 2rem);
-						min-height: 0;
+						justify-content: center;
+						gap: 0.5rem;
 
-						.progress-count {
-							display: flex;
-							flex-direction: column;
-							align-items: center;
-							justify-content: center;
-							gap: 0.5rem;
-
-							.progress-count-value {
-								font-size: clamp(4.5rem, 12vh, 8rem);
-								font-weight: 500;
-								font-variant-numeric: tabular-nums;
-								line-height: 0.85;
-							}
-
-							.progress-count-label {
-								color: var(--text-subtle);
-								font-size: 1rem;
-								font-weight: 600;
-							}
+						.progress-count-value {
+							font-size: clamp(5.5rem, 15vh, 10rem);
+							font-weight: 500;
+							font-variant-numeric: tabular-nums;
+							line-height: 0.85;
 						}
 
-						.progress-count-divider {
-							width: 1px;
-							height: 70%;
-							background: var(--border);
+						.progress-count-label {
+							color: var(--text-subtle);
+							font-size: 1rem;
+							font-weight: 600;
 						}
 					}
 
-					.progress-bar-wrapper {
-						align-self: center;
-						width: 100%;
+					.progress-count-divider {
+						width: 1px;
+						height: 70%;
+						background: var(--border);
 					}
 				}
 			}

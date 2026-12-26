@@ -238,7 +238,7 @@
 			</div>
 		</section>
 		<section class="scheduling-section">
-			<h1>Scheduling</h1>
+			<h1>Counts</h1>
 			<div class="scheduling-content">
 				<div class="scheduling-count">
 					<span class="scheduling-count-value">{paddedPendingTaskCount}</span>
