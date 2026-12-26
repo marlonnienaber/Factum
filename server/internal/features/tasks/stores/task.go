@@ -76,6 +76,25 @@ func (store *TaskStore) GetTodayProgress(ctx context.Context, userId int64, toda
 	return &response, nil
 }
 
+func (store *TaskStore) GetSchedulingState(ctx context.Context, userId int64) (*transport.GetSchedulingStateResponse, error) {
+	errorTraceMessage := "retrieving task scheduling state failed"
+
+	var response transport.GetSchedulingStateResponse
+	err := store.db.GetContext(ctx, &response, `
+		SELECT COUNT(*) FILTER (WHERE date IS NOT NULL) AS scheduled_task_count,
+		       COUNT(*) FILTER (WHERE date IS NULL) AS pending_task_count
+		FROM tasks
+		WHERE user_id = $1
+		  AND done = FALSE
+		  AND trashed = FALSE
+	`, userId)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	return &response, nil
+}
+
 func (store *TaskStore) DeleteTrashedTasks(ctx context.Context, userId int64) error {
 	errorTraceMessage := "deleting trashed tasks failed"
 

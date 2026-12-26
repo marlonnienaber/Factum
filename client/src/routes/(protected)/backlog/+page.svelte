@@ -2,6 +2,7 @@
 	import { CalendarDayLast, Ghost, MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
 	import CategoryFilter from '$lib/components/archive/category-filter.svelte';
 	import { categoryStore } from '$lib/stores/category-store.svelte';
+	import { schedulingStore } from '$lib/stores/scheduling-store.svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
@@ -11,6 +12,7 @@
 	import { taskService } from '$lib/services/task-service.svelte';
 	import type { TaskDragAndDropRequest } from '$lib/types/requests/task-drag-and-drop-request';
 	import { getDateLabel } from '$lib/utils/date';
+	import { padToEqualDigitCount } from '$lib/utils/numbers';
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
 	import type { DatedUntrashedOpenTaskResponse } from '$lib/types/responses/dated-untrashed-open-task-response';
 	import type { UndatedTaskResponse } from '$lib/types/responses/undated-task-response';
@@ -31,6 +33,9 @@
 	let unselectedCategoryIds = $state<number[]>([]);
 	let undatedTaskDragItems = $state<TaskDragItem[]>([...undatedTaskStore.undatedTasks]);
 	let dateKeyToDatedTaskDragItemsRecord = $state<Record<string, TaskDragItem[]>>(createGroupKeyToDatedTaskItemsRecord());
+
+	const paddedPendingTaskCount = $derived(padToEqualDigitCount(schedulingStore.pendingTaskCount, schedulingStore.scheduledTaskCount));
+	const paddedScheduledTaskCount = $derived(padToEqualDigitCount(schedulingStore.scheduledTaskCount, schedulingStore.pendingTaskCount));
 
 	$effect.pre(() => {
 		if (dragging) return;
@@ -232,7 +237,20 @@
 				{/if}
 			</div>
 		</section>
-		<section class="placeholder-section" aria-hidden="true"></section>
+		<section class="scheduling-section">
+			<h1>Scheduling</h1>
+			<div class="scheduling-content">
+				<div class="scheduling-count">
+					<span class="scheduling-count-value">{paddedPendingTaskCount}</span>
+					<span class="scheduling-count-label">pending</span>
+				</div>
+				<div class="scheduling-count-divider"></div>
+				<div class="scheduling-count">
+					<span class="scheduling-count-value">{paddedScheduledTaskCount}</span>
+					<span class="scheduling-count-label">scheduled</span>
+				</div>
+			</div>
+		</section>
 	</div>
 	<div class="no-date-section">
 		<h1>No Date Assigned</h1>
@@ -391,11 +409,53 @@
 				}
 			}
 
-			.placeholder-section {
+			.scheduling-section {
+				display: grid;
+				grid-template-rows: auto minmax(0, 1fr);
 				min-height: 0;
 				box-sizing: border-box;
+				padding: 0.75rem;
+				row-gap: 0.75rem;
 				border: 1px solid var(--border);
 				border-radius: 0.75rem;
+
+				.scheduling-content {
+					display: grid;
+					grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+					align-items: center;
+					align-self: center;
+					justify-self: center;
+					column-gap: 3rem;
+					width: min(20rem, calc(100% - 2rem));
+					min-height: 0;
+
+					.scheduling-count {
+						display: flex;
+						flex-direction: column;
+						align-items: center;
+						justify-content: center;
+						gap: 0.5rem;
+
+						.scheduling-count-value {
+							font-size: clamp(5.5rem, 15vh, 10rem);
+							font-weight: 500;
+							font-variant-numeric: tabular-nums;
+							line-height: 0.85;
+						}
+
+						.scheduling-count-label {
+							color: var(--text-subtle);
+							font-size: 1rem;
+							font-weight: 600;
+						}
+					}
+
+					.scheduling-count-divider {
+						width: 1px;
+						height: 70%;
+						background: var(--border);
+					}
+				}
 			}
 		}
 

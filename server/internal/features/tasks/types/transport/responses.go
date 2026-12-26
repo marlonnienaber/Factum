@@ -86,6 +86,11 @@ type GetTodayProgressResponse struct {
 	DoneTaskCount int64 `db:"done_task_count" json:"doneTaskCount"`
 }
 
+type GetSchedulingStateResponse struct {
+	ScheduledTaskCount int64 `db:"scheduled_task_count" json:"scheduledTaskCount"`
+	PendingTaskCount   int64 `db:"pending_task_count" json:"pendingTaskCount"`
+}
+
 type BatchCompleteTaskResponse struct {
 	Id   int64       `json:"id"`
 	Date shared.Date `json:"date"`

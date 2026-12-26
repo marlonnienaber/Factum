@@ -11,7 +11,9 @@ import { datedUntrashedDoneTaskStore } from '$lib/stores/dated-untrashed-done-ta
 import { datedUntrashedOpenTaskStore } from '$lib/stores/dated-untrashed-open-task-store.svelte';
 import { trashedTaskStore } from '$lib/stores/trashed-task-store.svelte';
 import { undatedTaskStore } from '$lib/stores/undated-task-store.svelte';
-import { todayProgressStore, type ProgressRelevantTaskState } from '$lib/stores/today-progress-store.svelte';
+import { todayProgressStore } from '$lib/stores/today-progress-store.svelte';
+import type { CountRelevantTaskState } from '$lib/types/other/count-relevant-task-state';
+import { schedulingStore } from '$lib/stores/scheduling-store.svelte';
 import type { BatchTrashTasksRequest } from '$lib/types/requests/batch-trash-tasks-request';
 import type { BatchUpdateDoneRequest } from '$lib/types/requests/batch-update-done-request';
 import type { CreateTaskRequest } from '$lib/types/requests/create-task-request';
@@ -37,6 +39,10 @@ import {
 	type GetTrashedTasksExistResponse
 } from '$lib/types/responses/get-trashed-tasks-exist-response';
 import { GetTodayProgressResponseSchema, type GetTodayProgressResponse } from '$lib/types/responses/get-today-progress-response';
+import {
+	GetSchedulingStateResponseSchema,
+	type GetSchedulingStateResponse
+} from '$lib/types/responses/get-scheduling-state-response';
 import type { TrashedTaskResponse } from '$lib/types/responses/trashed-task-response';
 import { TrashTaskResponseSchema, type TrashTaskResponse } from '$lib/types/responses/trash-task-response';
 import { RestoreTaskResponseSchema, type RestoreTaskResponse } from '$lib/types/responses/restore-task-response';
@@ -47,7 +53,12 @@ import type { DateValue } from '@internationalized/date';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
 import { toast } from 'svelte-sonner';
 
-function getProgressRelevantTaskState(taskId: number): ProgressRelevantTaskState | undefined {
+function applyTaskTransition(previousState?: CountRelevantTaskState, nextState?: CountRelevantTaskState): void {
+	todayProgressStore.applyTaskTransition(previousState, nextState);
+	schedulingStore.applyTaskTransition(previousState, nextState);
+}
+
+function getCountRelevantTaskState(taskId: number): CountRelevantTaskState | undefined {
 	const openTask =
 		datedUntrashedOpenTaskStore.todayTasks.find((task) => task.id === taskId) ??
 		datedUntrashedOpenTaskStore.allTasks.find((task) => task.id === taskId);
@@ -200,6 +211,14 @@ async function fetchTodayProgress(): Promise<void> {
 	if (networkCall.status === 'success') todayProgressStore.setProgress(networkCall.result);
 }
 
+async function fetchSchedulingState(): Promise<void> {
+	const networkCall: NetworkCall<GetSchedulingStateResponse> = await jsonGetWithoutBodyWithResponse(
+		'/api/tasks/scheduling-state',
+		GetSchedulingStateResponseSchema
+	);
+	if (networkCall.status === 'success') schedulingStore.setSchedulingState(networkCall.result);
+}
+
 async function createTask(request: CreateTaskRequest): Promise<void> {
 	const networkCall: NetworkCall<CreateTaskResponse> = await jsonPostWithBodyWithResponse(
 		'/api/tasks',
@@ -210,7 +229,7 @@ async function createTask(request: CreateTaskRequest): Promise<void> {
 
 	const previousState = undefined;
 	const nextState = { date: request.date, done: false, trashed: false };
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	if (request.date !== undefined) {
 		datedUntrashedOpenTaskStore.addOrUpdateTask({
@@ -238,13 +257,13 @@ async function updateTask(request: UpdateTaskRequest): Promise<void> {
 		return;
 	}
 
-	const previousState = getProgressRelevantTaskState(request.id);
+	const previousState = getCountRelevantTaskState(request.id);
 	const nextState = {
 		date: updatedTask.date,
 		done: updatedTask.done,
 		trashed: updatedTask.trashed
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	undatedTaskStore.removeTask(request.id);
 	datedUntrashedOpenTaskStore.removeTask(request.id);
@@ -279,13 +298,13 @@ async function toggleTaskDone(id: number): Promise<void> {
 	);
 	if (networkCall.status !== 'success') return;
 
-	const previousState = getProgressRelevantTaskState(id);
+	const previousState = getCountRelevantTaskState(id);
 	const nextState = {
 		date: networkCall.result.date,
 		done: !task.done,
 		trashed: trashedTask !== undefined
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	if (trashedTask !== undefined) {
 		trashedTaskStore.addOrUpdateTask({
@@ -353,13 +372,13 @@ async function completeTasks(taskIds: number[]): Promise<boolean> {
 	if (completedTasks.length !== taskIds.length) return false;
 
 	for (const completedTask of completedTasks) {
-		const previousState = getProgressRelevantTaskState(completedTask.id);
+		const previousState = getCountRelevantTaskState(completedTask.id);
 		const nextState = {
 			date: completedTask.date,
 			done: true,
 			trashed: false
 		};
-		todayProgressStore.applyTaskTransition(previousState, nextState);
+		applyTaskTransition(previousState, nextState);
 	}
 
 	undatedTaskStore.removeTasks(taskIds);
@@ -396,13 +415,13 @@ async function openTasks(taskIds: number[]): Promise<boolean> {
 	if (openedTasks.length !== taskIds.length) return false;
 
 	for (const openedTask of openedTasks) {
-		const previousState = getProgressRelevantTaskState(openedTask.id);
+		const previousState = getCountRelevantTaskState(openedTask.id);
 		const nextState = {
 			date: openedTask.date,
 			done: false,
 			trashed: false
 		};
-		todayProgressStore.applyTaskTransition(previousState, nextState);
+		applyTaskTransition(previousState, nextState);
 	}
 
 	datedUntrashedDoneTaskStore.removeTasks(taskIds);
@@ -427,13 +446,13 @@ async function trashTask(id: number): Promise<void> {
 	);
 	if (networkCall.status !== 'success') return;
 
-	const previousState = getProgressRelevantTaskState(id);
+	const previousState = getCountRelevantTaskState(id);
 	const nextState = {
 		date: previousState?.date,
 		done: previousState?.done ?? false,
 		trashed: true
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	undatedTaskStore.removeTask(id);
 	datedUntrashedOpenTaskStore.removeTask(id);
@@ -490,13 +509,13 @@ async function trashTasks(taskIds: number[]): Promise<boolean> {
 	if (trashedTasks.length !== taskIds.length) return false;
 
 	for (const taskId of taskIds) {
-		const previousState = getProgressRelevantTaskState(taskId);
+		const previousState = getCountRelevantTaskState(taskId);
 		const nextState = {
 			date: previousState?.date,
 			done: previousState?.done ?? false,
 			trashed: true
 		};
-		todayProgressStore.applyTaskTransition(previousState, nextState);
+		applyTaskTransition(previousState, nextState);
 	}
 
 	undatedTaskStore.removeTasks(taskIds);
@@ -518,7 +537,7 @@ async function restoreTask(id: number): Promise<void> {
 
 	const previousState = { date: task.date, done: task.done, trashed: true };
 	const nextState = { date: task.date, done: task.done, trashed: false };
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	await fetchTrashedTasksExist();
 	trashedTaskStore.removeTask(id);
@@ -581,13 +600,13 @@ async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Pro
 	);
 	if (networkCall.status === 'failed') return;
 
-	const previousState = getProgressRelevantTaskState(id);
+	const previousState = getCountRelevantTaskState(id);
 	const nextState = {
 		date: request.date,
 		done: request.done,
 		trashed: request.trashed
 	};
-	todayProgressStore.applyTaskTransition(previousState, nextState);
+	applyTaskTransition(previousState, nextState);
 
 	if (request.trashed && completedTask !== undefined) {
 		datedUntrashedDoneTaskStore.removeTask(id);
@@ -663,6 +682,7 @@ export const taskService = {
 	fetchTrashedTasks,
 	fetchTrashedTasksExist,
 	fetchTodayProgress,
+	fetchSchedulingState,
 	createTask,
 	updateTask,
 	toggleTaskDone,

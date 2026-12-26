@@ -14,6 +14,7 @@
 	import type { DatedUntrashedOpenTaskResponse } from '$lib/types/responses/dated-untrashed-open-task-response';
 	import type { CreateTaskRequest } from '$lib/types/requests/create-task-request';
 	import type { TaskDragAndDropRequest } from '$lib/types/requests/task-drag-and-drop-request';
+	import { padToEqualDigitCount } from '$lib/utils/numbers';
 	import { getLocalTimeZone, today } from '@internationalized/date';
 	import {
 		CalendarChevronsRight,
@@ -50,6 +51,8 @@
 	const allSelectedTasksDone = $derived(areAllSelectedTasksDone());
 	const batchSizeExceeded = $derived(selectedTaskIds.length > maximumBatchSize);
 	const totalTaskCount = $derived(todayProgressStore.openTaskCount + todayProgressStore.doneTaskCount);
+	const paddedOpenTaskCount = $derived(padToEqualDigitCount(todayProgressStore.openTaskCount, todayProgressStore.doneTaskCount));
+	const paddedDoneTaskCount = $derived(padToEqualDigitCount(todayProgressStore.doneTaskCount, todayProgressStore.openTaskCount));
 	const completionPercentage = $derived(getCompletionPercentage());
 
 	$effect.pre(() => {
@@ -280,12 +283,12 @@
 			<div class="progress-content">
 				<div class="progress-counts">
 					<div class="progress-count">
-						<span class="progress-count-value">{todayProgressStore.openTaskCount}</span>
+						<span class="progress-count-value">{paddedOpenTaskCount}</span>
 						<span class="progress-count-label">open</span>
 					</div>
 					<div class="progress-count-divider"></div>
 					<div class="progress-count">
-						<span class="progress-count-value">{todayProgressStore.doneTaskCount}</span>
+						<span class="progress-count-value">{paddedDoneTaskCount}</span>
 						<span class="progress-count-label">done</span>
 					</div>
 				</div>
@@ -485,6 +488,7 @@
 							.progress-count-value {
 								font-size: clamp(4.5rem, 12vh, 8rem);
 								font-weight: 500;
+								font-variant-numeric: tabular-nums;
 								line-height: 0.85;
 							}
 

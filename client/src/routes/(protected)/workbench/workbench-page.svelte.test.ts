@@ -1000,6 +1000,19 @@ describe('workbench page tests', () => {
 				expectProgressInformation(page, expectedOpenTaskCount, expectedDoneTaskCount, expectedCompletionPercentage);
 			});
 
+			it('pads the shorter count with leading zeros to the digit count of the longer count', () => {
+				todayProgressStore.setProgress({ openTaskCount: 7, doneTaskCount: 120 });
+
+				const page = render(Page);
+
+				const progressSection = getTaskColumn(page, 'Progress');
+				const progressSectionContent = within(progressSection);
+				const openTaskCountContainer = progressSectionContent.getByText('open').parentElement;
+				const doneTaskCountContainer = progressSectionContent.getByText('done').parentElement;
+				expect(openTaskCountContainer).toHaveTextContent('007 open');
+				expect(doneTaskCountContainer).toHaveTextContent('120 done');
+			});
+
 			it('reacts correctly to completion by checkbox', async () => {
 				const task = testData.openPartition.firstTask;
 				const completedTaskRank = generateKeyBetween(testData.donePartition.thirdTask.rank, undefined);

@@ -7,7 +7,6 @@ let allTasks: DatedUntrashedOpenTaskResponse[] = $state<DatedUntrashedOpenTaskRe
 let todayTasksHasMore = $state(false);
 let allTasksHasMore = $state(false);
 
-
 function addOrUpdateTasks(tasks: DatedUntrashedOpenTaskResponse[]): void {
 	const currentDate = today(getLocalTimeZone());
 	const ids = new Set(tasks.map((task) => task.id));
@@ -59,7 +58,6 @@ function reset(): void {
 	todayTasksHasMore = false;
 	allTasksHasMore = false;
 }
-
 
 export const datedUntrashedOpenTaskStore = {
 	get allTasks(): DatedUntrashedOpenTaskResponse[] {

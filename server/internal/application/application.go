@@ -140,6 +140,10 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 		shared.RequireAuth(tasksHandlers.NewGetTodayProgressHandler(taskStore)),
 	)
 	api.GET(
+		"/tasks/scheduling-state",
+		shared.RequireAuth(tasksHandlers.NewGetSchedulingStateHandler(taskStore)),
+	)
+	api.GET(
 		"/tasks/undated",
 		shared.RequireAuth(tasksHandlers.NewGetUndatedTasksHandler(taskStore)),
 	)

@@ -1,4 +1,4 @@
-import type { Theme } from '$lib/types/persists/theme';
+import type { Theme } from '$lib/types/other/theme';
 
 let theme = $state<Theme>('light');
 

@@ -5,6 +5,7 @@ import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { toast } from 'svelte-sonner';
 import { type DndEvent, SOURCES, TRIGGERS } from 'svelte-dnd-action';
 import { categoryStore } from '$lib/stores/category-store.svelte';
+import { schedulingStore } from '$lib/stores/scheduling-store.svelte';
 import { datedUntrashedDoneTaskStore } from '$lib/stores/dated-untrashed-done-task-store.svelte';
 import { datedUntrashedOpenTaskStore } from '$lib/stores/dated-untrashed-open-task-store.svelte';
 import { trashedTaskStore } from '$lib/stores/trashed-task-store.svelte';
@@ -42,7 +43,12 @@ describe('backlog page tests', () => {
 		datedUntrashedDoneTaskStore.reset();
 		datedUntrashedOpenTaskStore.reset();
 		trashedTaskStore.reset();
+		schedulingStore.reset();
 		categoryStore.setCategories([personalCategory, workCategory]);
+		schedulingStore.setSchedulingState({
+			pendingTaskCount: testData.noDatePartition.tasks.length,
+			scheduledTaskCount: testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length
+		});
 	});
 
 	afterEach(async () => {
@@ -1104,6 +1110,175 @@ describe('backlog page tests', () => {
 				expect(fetchMock).not.toHaveBeenCalled();
 			});
 		});
+
+		describe('scheduling', () => {
+			it('displays scheduling information correctly', () => {
+				const expectedPendingTaskCount = testData.noDatePartition.tasks.length;
+				const expectedScheduledTaskCount = testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length;
+
+				const page = render(Page);
+
+				expectSchedulingInformation(page, expectedPendingTaskCount, expectedScheduledTaskCount);
+			});
+
+			it('pads the shorter count with leading zeros to the digit count of the longer count', () => {
+				schedulingStore.setSchedulingState({ pendingTaskCount: 7, scheduledTaskCount: 120 });
+
+				const page = render(Page);
+
+				expectSchedulingInformation(page, '007', '120');
+			});
+
+			it('reacts correctly to completion of a task without a date by checkbox', async () => {
+				const task = testData.noDatePartition.firstTask;
+				const completedTaskRank = generateKeyBetween(undefined, undefined);
+				const response = getResponse({ date: todayDate.toString(), rank: completedTaskRank });
+				fetchMock.mockResolvedValue(response);
+
+				const page = render(Page);
+				const completeTaskButton = page.getByRole('checkbox', {
+					name: `Mark "${task.title}" as completed`
+				});
+				await userEvent.click(completeTaskButton);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				const requestUrl = `/api/tasks/${task.id}/toggle-done`;
+				expectRequestUrl(fetchMock, requestUrl);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				const expectedPendingTaskCount = testData.noDatePartition.tasks.length - 1;
+				const expectedScheduledTaskCount = testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length;
+				await waitFor(() => expectSchedulingInformation(page, expectedPendingTaskCount, expectedScheduledTaskCount));
+			});
+
+			it('reacts correctly to completion of a task with a date by checkbox', async () => {
+				const task = testData.pastDatedPartition.firstTask;
+				const completedTaskRank = generateKeyBetween(undefined, undefined);
+				const response = getResponse({ date: task.date.toString(), rank: completedTaskRank });
+				fetchMock.mockResolvedValue(response);
+
+				const page = render(Page);
+				const completeTaskButton = page.getByRole('checkbox', {
+					name: `Mark "${task.title}" as completed`
+				});
+				await userEvent.click(completeTaskButton);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				const requestUrl = `/api/tasks/${task.id}/toggle-done`;
+				expectRequestUrl(fetchMock, requestUrl);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				const expectedPendingTaskCount = testData.noDatePartition.tasks.length;
+				const expectedScheduledTaskCount =
+					testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length - 1;
+				await waitFor(() => expectSchedulingInformation(page, expectedPendingTaskCount, expectedScheduledTaskCount));
+			});
+
+			it('reacts correctly to trashing of a task without a date', async () => {
+				const task = testData.noDatePartition.firstTask;
+				const response = getResponse({ rank: generateKeyBetween(undefined, undefined) });
+				fetchMock.mockResolvedValue(response);
+
+				const page = render(Page);
+				const moreOptionsButton = page.getByRole('button', {
+					name: `More options for "${task.title}"`
+				});
+				await fireEvent.click(moreOptionsButton);
+				const trashButton = await page.findByRole('button', { name: 'Trash' });
+				await userEvent.click(trashButton);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				expectRequestPath(fetchMock, `/api/tasks/${task.id}/trash`);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				const expectedPendingTaskCount = testData.noDatePartition.tasks.length - 1;
+				const expectedScheduledTaskCount = testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length;
+				await waitFor(() => expectSchedulingInformation(page, expectedPendingTaskCount, expectedScheduledTaskCount));
+			});
+
+			it('reacts correctly to moving a task without a date to today', async () => {
+				const task = testData.noDatePartition.firstTask;
+				const movedTaskRank = generateKeyBetween(undefined, undefined);
+				fetchMock.mockResolvedValue(getResponse({ rank: movedTaskRank }));
+
+				const page = render(Page);
+				const moreOptionsButton = page.getByRole('button', { name: `More options for "${task.title}"` });
+				await fireEvent.click(moreOptionsButton);
+				const todayButton = await page.findByRole('button', { name: 'Today' });
+				await userEvent.click(todayButton);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				const requestUrl = `/api/tasks/${task.id}/drag-and-drop`;
+				const requestBody = JSON.stringify({ date: todayDate.toString(), done: false, trashed: false });
+				expectRequestUrl(fetchMock, requestUrl);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, requestBody);
+				expectRequestContentType(fetchMock, 'application/json');
+				const expectedPendingTaskCount = testData.noDatePartition.tasks.length - 1;
+				const expectedScheduledTaskCount =
+					testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length + 1;
+				await waitFor(() => expectSchedulingInformation(page, expectedPendingTaskCount, expectedScheduledTaskCount));
+			});
+
+			it('reacts correctly to dating by drag and drop', async () => {
+				const task = testData.noDatePartition.thirdTask;
+				const response = getResponse({ rank: generateKeyBetween(testData.pastDatedPartition.thirdTask.rank, undefined) });
+				fetchMock.mockResolvedValue(response);
+
+				const page = render(Page);
+				const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
+				const reorderedTasks = [...testData.pastDatedPartition.tasks, task];
+				await dropTask(destinationTaskList, reorderedTasks, task.id);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				const requestBody = JSON.stringify({
+					date: testData.pastDatedPartitionDate.toString(),
+					done: false,
+					trashed: false,
+					previousTaskId: testData.pastDatedPartition.thirdTask.id
+				});
+				expectRequestUrl(fetchMock, `/api/tasks/${task.id}/drag-and-drop`);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, requestBody);
+				expectRequestContentType(fetchMock, 'application/json');
+				const expectedPendingTaskCount = testData.noDatePartition.tasks.length - 1;
+				const expectedScheduledTaskCount =
+					testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length + 1;
+				await waitFor(() => expectSchedulingInformation(page, expectedPendingTaskCount, expectedScheduledTaskCount));
+			});
+
+			it('reacts correctly to undating by drag and drop', async () => {
+				const task = testData.pastDatedPartition.thirdTask;
+				const response = getResponse({ rank: generateKeyBetween(testData.noDatePartition.thirdTask.rank, undefined) });
+				fetchMock.mockResolvedValue(response);
+
+				const page = render(Page);
+				const destinationTaskList = page.getByLabelText('Tasks without a date');
+				const reorderedTasks = [...testData.noDatePartition.tasks, task];
+				await dropTask(destinationTaskList, reorderedTasks, task.id);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+				const requestBody = JSON.stringify({
+					done: false,
+					trashed: false,
+					previousTaskId: testData.noDatePartition.thirdTask.id
+				});
+				expectRequestUrl(fetchMock, `/api/tasks/${task.id}/drag-and-drop`);
+				expectRequestMethod(fetchMock, 'PATCH');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, requestBody);
+				expectRequestContentType(fetchMock, 'application/json');
+				const expectedPendingTaskCount = testData.noDatePartition.tasks.length + 1;
+				const expectedScheduledTaskCount =
+					testData.pastDatedPartition.tasks.length + testData.futureDatedPartition.tasks.length - 1;
+				await waitFor(() => expectSchedulingInformation(page, expectedPendingTaskCount, expectedScheduledTaskCount));
+			});
+		});
 	});
 
 	describe('has more tasks scenario', () => {
@@ -1549,6 +1724,20 @@ function mockFilterResponses(
 	const undatedTasksResponse = getResponse({ tasks: serializeTasks(undatedTasks), hasMore });
 	const datedTasksResponse = getResponse({ tasks: serializeTasks(datedTasks), hasMore });
 	fetchMock.mockResolvedValueOnce(undatedTasksResponse).mockResolvedValueOnce(datedTasksResponse);
+}
+
+function expectSchedulingInformation(
+	page: RenderResult<typeof Page>,
+	pendingTaskCount: number | string,
+	scheduledTaskCount: number | string
+): void {
+	const schedulingSection = getTaskColumn(page, 'Scheduling');
+	const schedulingSectionContent = within(schedulingSection);
+	const pendingTaskCountContainer = schedulingSectionContent.getByText('pending').parentElement;
+	const scheduledTaskCountContainer = schedulingSectionContent.getByText('scheduled').parentElement;
+
+	expect(pendingTaskCountContainer).toHaveTextContent(`${pendingTaskCount} pending`);
+	expect(scheduledTaskCountContainer).toHaveTextContent(`${scheduledTaskCount} scheduled`);
 }
 
 function getTaskColumn(page: RenderResult<typeof Page>, heading: string): HTMLElement {
