@@ -795,14 +795,13 @@ func (store *TaskStore) GetDatedUntrashedDoneTodayTasks(
 	return &transport.GetDatedUntrashedTasksResponse{Tasks: tasks, HasMore: hasMore}, nil
 }
 
-func (store *TaskStore) GetDatedUntrashedOpenNonTodayTasks(
+func (store *TaskStore) GetDatedUntrashedOpenTasks(
 	ctx context.Context,
 	userId int64,
-	today shared.Date,
 	date *time.Time,
 	rank *string,
 ) (*transport.GetDatedUntrashedTasksResponse, error) {
-	errorTraceMessage := "retrieving dated untrashed open non-today tasks failed"
+	errorTraceMessage := "retrieving dated untrashed open tasks failed"
 
 	tasks := make([]transport.DatedUntrashedTaskResponse, 0, tasksBatchSize+1)
 	err := store.db.SelectContext(ctx, &tasks, `
@@ -815,23 +814,22 @@ func (store *TaskStore) GetDatedUntrashedOpenNonTodayTasks(
 		FROM tasks
 		WHERE user_id = $1
 		  AND date IS NOT NULL
-		  AND date <> $2
 		  AND trashed = FALSE
 		  AND done = FALSE
 		  AND (
-		      ($3::DATE IS NULL AND $4::TEXT IS NULL)
+		      ($2::DATE IS NULL AND $3::TEXT IS NULL)
 		      OR (
-		          $3::DATE IS NOT NULL
-		          AND $4::TEXT IS NOT NULL
+		          $2::DATE IS NOT NULL
+		          AND $3::TEXT IS NOT NULL
 		          AND (
-		              date > $3
-		              OR (date = $3 AND rank > $4)
+		              date > $2
+		              OR (date = $2 AND rank > $3)
 		          )
 		      )
 		  )
 		ORDER BY date ASC, rank ASC
-		LIMIT $5
-	`, userId, today, date, rank, tasksBatchSize+1)
+		LIMIT $4
+	`, userId, date, rank, tasksBatchSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}

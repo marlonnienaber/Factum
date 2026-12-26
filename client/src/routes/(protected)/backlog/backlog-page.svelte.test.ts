@@ -54,9 +54,8 @@ describe('backlog page tests', () => {
 		beforeEach(() => {
 			undatedTaskStore.addOrUpdateTasks(testData.noDatePartition.tasks);
 			datedUntrashedOpenTaskStore.addOrUpdateTasks([
-				...testData.todayPartition.tasks,
-				...testData.nonTodayPastPartition.tasks,
-				...testData.nonTodayFuturePartition.tasks
+				...testData.pastDatedPartition.tasks,
+				...testData.futureDatedPartition.tasks
 			]);
 		});
 
@@ -328,9 +327,9 @@ describe('backlog page tests', () => {
 				expectTaskToBePresent(tasksWithoutDateList, newTitle, newDescription, category.title);
 			});
 
-			it('successfully edits a task with a non-today date', async () => {
-				const task = testData.nonTodayPastPartition.firstTask;
-				const taskDate = testData.nonTodayPastPartitionDate;
+			it('successfully edits a task with a date', async () => {
+				const task = testData.pastDatedPartition.firstTask;
+				const taskDate = testData.pastDatedPartitionDate;
 				const newTitle = 'Book the hiking trail transfer';
 				const newDescription = 'Reserve the earliest train and the return connection.';
 
@@ -369,60 +368,15 @@ describe('backlog page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
-				const datedTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
+				const datedTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
 				expectTaskToBePresent(datedTaskList, newTitle, newDescription, category.title);
-			});
-
-			it('successfully edits a task dated today', async () => {
-				const task = testData.todayPartition.firstTask;
-				const taskDate = testData.todayPartitionDate;
-				const newTitle = 'Book the hiking trail transfer';
-				const newDescription = 'Reserve the earliest train and the return connection.';
-
-				const response = getResponse({
-					id: task.id,
-					categoryId: category.id,
-					title: newTitle,
-					description: newDescription,
-					date: taskDate.toString(),
-					done: false,
-					rank: task.rank,
-					trashed: false
-				});
-				fetchMock.mockResolvedValue(response);
-
-				const page = render(Page);
-				await openEditTaskDialog(page, task.title);
-				await enterTaskTitle(page, newTitle);
-				await enterTaskDescription(page, newDescription);
-				const saveButton = page.getByRole('button', { name: 'Save' });
-				await userEvent.click(saveButton);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				const editTaskDialog = page.queryByRole('dialog', { name: 'Edit Task' });
-				expect(editTaskDialog).not.toBeInTheDocument();
-				const serializedDate = taskDate.toString();
-				const requestBody = JSON.stringify({
-					title: newTitle,
-					description: newDescription,
-					categoryId: category.id,
-					date: serializedDate,
-					id: task.id
-				});
-				expectRequestUrl(fetchMock, '/api/tasks');
-				expectRequestMethod(fetchMock, 'PUT');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, requestBody);
-				expectRequestContentType(fetchMock, 'application/json');
-				const todayTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
-				expectTaskToBePresent(todayTaskList, newTitle, newDescription, category.title);
 			});
 		});
 
 		describe('task completion', () => {
 			it('successfully completes a task without a date', async () => {
 				const task = testData.noDatePartition.firstTask;
-				const completedTaskDate = testData.todayPartitionDate;
+				const completedTaskDate = todayDate;
 				const completedTaskRank = generateKeyBetween(undefined, undefined);
 
 				const response = getResponse({ date: completedTaskDate.toString(), rank: completedTaskRank });
@@ -441,7 +395,7 @@ describe('backlog page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, undefined);
 				expectTaskNotToBePresent(page, task.title);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual({
+				expect(datedUntrashedDoneTaskStore.allTasks).toContainEqual({
 					...task,
 					date: completedTaskDate,
 					rank: completedTaskRank,
@@ -449,8 +403,8 @@ describe('backlog page tests', () => {
 				});
 			});
 
-			it('successfully completes a task with a non-today date', async () => {
-				const task = testData.nonTodayPastPartition.firstTask;
+			it('successfully completes a task with a date', async () => {
+				const task = testData.pastDatedPartition.firstTask;
 				const completedTaskRank = generateKeyBetween(undefined, undefined);
 
 				const response = getResponse({ date: task.date.toString(), rank: completedTaskRank });
@@ -469,34 +423,7 @@ describe('backlog page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, undefined);
 				expectTaskNotToBePresent(page, task.title);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual({
-					...task,
-					rank: completedTaskRank,
-					done: true
-				});
-			});
-
-			it('successfully completes a task dated today', async () => {
-				const task = testData.todayPartition.firstTask;
-				const completedTaskRank = generateKeyBetween(undefined, undefined);
-
-				const response = getResponse({ date: task.date.toString(), rank: completedTaskRank });
-				fetchMock.mockResolvedValue(response);
-
-				const page = render(Page);
-				const completeTaskButton = page.getByRole('checkbox', {
-					name: `Mark "${task.title}" as completed`
-				});
-				await userEvent.click(completeTaskButton);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				const requestUrl = `/api/tasks/${task.id}/toggle-done`;
-				expectRequestUrl(fetchMock, requestUrl);
-				expectRequestMethod(fetchMock, 'PATCH');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expectTaskNotToBePresent(page, task.title);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual({
+				expect(datedUntrashedDoneTaskStore.allTasks).toContainEqual({
 					...task,
 					rank: completedTaskRank,
 					done: true
@@ -504,7 +431,7 @@ describe('backlog page tests', () => {
 			});
 
 			it('reports potentially inconsistent data when completing a dated task returns no rank', async () => {
-				const task = testData.todayPartition.firstTask;
+				const task = testData.pastDatedPartition.firstTask;
 
 				const response = getResponse({ date: task.date.toString() });
 				fetchMock.mockResolvedValue(response);
@@ -520,12 +447,12 @@ describe('backlog page tests', () => {
 					'An unexpected error occurred. Your data might be inconsistent. Please reload the page to resolve the issue.'
 				);
 				expectTaskToBePresent(
-					page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`),
+					page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`),
 					task.title,
 					task.description,
 					category.title
 				);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toHaveLength(0);
+				expect(datedUntrashedDoneTaskStore.allTasks).toHaveLength(0);
 			});
 		});
 
@@ -552,30 +479,8 @@ describe('backlog page tests', () => {
 				expectTaskNotToBePresent(page, task.title);
 			});
 
-			it('successfully trashes a task with a non-today date', async () => {
-				const task = testData.nonTodayPastPartition.firstTask;
-
-				const response = getResponse({ rank: generateKeyBetween(undefined, undefined) });
-				fetchMock.mockResolvedValue(response);
-
-				const page = render(Page);
-				const moreOptionsButton = page.getByRole('button', {
-					name: `More options for "${task.title}"`
-				});
-				await fireEvent.click(moreOptionsButton);
-				const trashButton = await page.findByRole('button', { name: 'Trash' });
-				await userEvent.click(trashButton);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestPath(fetchMock, `/api/tasks/${task.id}/trash`);
-				expectRequestMethod(fetchMock, 'PATCH');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expectTaskNotToBePresent(page, task.title);
-			});
-
-			it('successfully trashes a task dated today', async () => {
-				const task = testData.todayPartition.firstTask;
+			it('successfully trashes a task with a date', async () => {
+				const task = testData.pastDatedPartition.firstTask;
 
 				const response = getResponse({ rank: generateKeyBetween(undefined, undefined) });
 				fetchMock.mockResolvedValue(response);
@@ -597,29 +502,59 @@ describe('backlog page tests', () => {
 			});
 		});
 
+		it('task today scheduling', async () => {
+			const task = testData.noDatePartition.firstTask;
+			const todayDate = today(getLocalTimeZone());
+			const movedTaskRank = generateKeyBetween(undefined, undefined);
+			fetchMock.mockResolvedValue(getResponse({ rank: movedTaskRank }));
+
+			const page = render(Page);
+			const moreOptionsButton = page.getByRole('button', { name: `More options for "${task.title}"` });
+			await fireEvent.click(moreOptionsButton);
+			const todayButton = await page.findByRole('button', { name: 'Today' });
+			await userEvent.click(todayButton);
+
+			await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+			const requestUrl = `/api/tasks/${task.id}/drag-and-drop`;
+			const requestBody = JSON.stringify({ date: todayDate.toString(), done: false, trashed: false });
+			expectRequestUrl(fetchMock, requestUrl);
+			expectRequestMethod(fetchMock, 'PATCH');
+			expectRequestCredentialsMode(fetchMock, 'same-origin');
+			expectRequestBody(fetchMock, requestBody);
+			expectRequestContentType(fetchMock, 'application/json');
+			expect(undatedTaskStore.undatedTasks).not.toContainEqual(task);
+			expect(datedUntrashedOpenTaskStore.todayTasks).toContainEqual({
+				...task,
+				date: todayDate,
+				rank: movedTaskRank
+			});
+			const todayTaskList = page.getByLabelText('Tasks dated Today');
+			expectTaskToBePresent(todayTaskList, task.title, task.description, category.title);
+		});
+
 		describe('task batch operations', () => {
 			it('successfully completes all tasks', async () => {
 				const tasks = [
 					testData.noDatePartition.firstTask,
-					testData.nonTodayPastPartition.secondTask,
-					testData.todayPartition.thirdTask
+					testData.pastDatedPartition.secondTask,
+					testData.futureDatedPartition.thirdTask
 				] as const;
 				const taskIds = tasks.map((task) => task.id);
 				const completedTaskRanks = generateNKeysBetween(undefined, undefined, tasks.length);
 				const completedTasks = [
 					{
 						id: tasks[0].id,
-						date: testData.todayPartitionDate.toString(),
+						date: todayDate.toString(),
 						rank: completedTaskRanks[0]
 					},
 					{
 						id: tasks[1].id,
-						date: testData.nonTodayPastPartitionDate.toString(),
+						date: testData.pastDatedPartitionDate.toString(),
 						rank: completedTaskRanks[1]
 					},
 					{
 						id: tasks[2].id,
-						date: testData.todayPartitionDate.toString(),
+						date: testData.futureDatedPartitionDate.toString(),
 						rank: completedTaskRanks[2]
 					}
 				];
@@ -641,7 +576,7 @@ describe('backlog page tests', () => {
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
 				for (const task of tasks) expectTaskNotToBePresent(page, task.title);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toHaveLength(3);
+				expect(datedUntrashedDoneTaskStore.allTasks).toHaveLength(3);
 				const selectTasksButton = page.getByRole('button', { name: 'Select Tasks' });
 				expect(selectTasksButton).toBeInTheDocument();
 			});
@@ -649,8 +584,8 @@ describe('backlog page tests', () => {
 			it('successfully trashes all tasks', async () => {
 				const tasks = [
 					testData.noDatePartition.firstTask,
-					testData.nonTodayPastPartition.secondTask,
-					testData.todayPartition.thirdTask
+					testData.pastDatedPartition.secondTask,
+					testData.futureDatedPartition.thirdTask
 				] as const;
 
 				const taskIds = tasks.map((task) => task.id);
@@ -820,290 +755,199 @@ describe('backlog page tests', () => {
 				});
 			});
 
-			describe('within the today partition', () => {
+			describe('within the dated partition', () => {
 				it('moves a task to the first index', async () => {
-					const expectedRank = generateKeyBetween(undefined, testData.todayPartition.firstTask.rank);
+					const expectedRank = generateKeyBetween(undefined, testData.pastDatedPartition.firstTask.rank);
 					const response = getResponse({ rank: expectedRank });
 					fetchMock.mockResolvedValue(response);
 
 					const page = render(Page);
-					const todayTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
+					const datedTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
 					const reorderedTasks = [
-						testData.todayPartition.thirdTask,
-						testData.todayPartition.firstTask,
-						testData.todayPartition.secondTask
+						testData.pastDatedPartition.thirdTask,
+						testData.pastDatedPartition.firstTask,
+						testData.pastDatedPartition.secondTask
 					];
-					await dropTask(todayTaskList, reorderedTasks, testData.todayPartition.thirdTask.id);
+					await dropTask(datedTaskList, reorderedTasks, testData.pastDatedPartition.thirdTask.id);
 
 					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 					const requestBody = JSON.stringify({
-						date: testData.todayPartitionDate.toString(),
+						date: testData.pastDatedPartitionDate.toString(),
 						done: false,
 						trashed: false
 					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.todayPartition.thirdTask.id}/drag-and-drop`);
+					expectRequestUrl(fetchMock, `/api/tasks/${testData.pastDatedPartition.thirdTask.id}/drag-and-drop`);
 					expectRequestMethod(fetchMock, 'PATCH');
 					expectRequestCredentialsMode(fetchMock, 'same-origin');
 					expectRequestBody(fetchMock, requestBody);
 					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(todayTaskList, reorderedTasks);
+					expectTaskOrder(datedTaskList, reorderedTasks);
 				});
 
 				it('moves a task to the middle index', async () => {
 					const expectedRank = generateKeyBetween(
-						testData.todayPartition.firstTask.rank,
-						testData.todayPartition.secondTask.rank
+						testData.pastDatedPartition.firstTask.rank,
+						testData.pastDatedPartition.secondTask.rank
 					);
 					const response = getResponse({ rank: expectedRank });
 					fetchMock.mockResolvedValue(response);
 
 					const page = render(Page);
-					const todayTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
+					const datedTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
 					const reorderedTasks = [
-						testData.todayPartition.firstTask,
-						testData.todayPartition.thirdTask,
-						testData.todayPartition.secondTask
+						testData.pastDatedPartition.firstTask,
+						testData.pastDatedPartition.thirdTask,
+						testData.pastDatedPartition.secondTask
 					];
-					await dropTask(todayTaskList, reorderedTasks, testData.todayPartition.thirdTask.id);
+					await dropTask(datedTaskList, reorderedTasks, testData.pastDatedPartition.thirdTask.id);
 
 					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 					const requestBody = JSON.stringify({
-						date: testData.todayPartitionDate.toString(),
+						date: testData.pastDatedPartitionDate.toString(),
 						done: false,
 						trashed: false,
-						previousTaskId: testData.todayPartition.firstTask.id
+						previousTaskId: testData.pastDatedPartition.firstTask.id
 					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.todayPartition.thirdTask.id}/drag-and-drop`);
+					expectRequestUrl(fetchMock, `/api/tasks/${testData.pastDatedPartition.thirdTask.id}/drag-and-drop`);
 					expectRequestMethod(fetchMock, 'PATCH');
 					expectRequestCredentialsMode(fetchMock, 'same-origin');
 					expectRequestBody(fetchMock, requestBody);
 					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(todayTaskList, reorderedTasks);
+					expectTaskOrder(datedTaskList, reorderedTasks);
 				});
 
 				it('moves a task to the last index', async () => {
-					const expectedRank = generateKeyBetween(testData.todayPartition.thirdTask.rank, undefined);
+					const expectedRank = generateKeyBetween(testData.pastDatedPartition.thirdTask.rank, undefined);
 					const response = getResponse({ rank: expectedRank });
 					fetchMock.mockResolvedValue(response);
 
 					const page = render(Page);
-					const todayTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
+					const datedTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
 					const reorderedTasks = [
-						testData.todayPartition.secondTask,
-						testData.todayPartition.thirdTask,
-						testData.todayPartition.firstTask
+						testData.pastDatedPartition.secondTask,
+						testData.pastDatedPartition.thirdTask,
+						testData.pastDatedPartition.firstTask
 					];
-					await dropTask(todayTaskList, reorderedTasks, testData.todayPartition.firstTask.id);
+					await dropTask(datedTaskList, reorderedTasks, testData.pastDatedPartition.firstTask.id);
 
 					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 					const requestBody = JSON.stringify({
-						date: testData.todayPartitionDate.toString(),
+						date: testData.pastDatedPartitionDate.toString(),
 						done: false,
 						trashed: false,
-						previousTaskId: testData.todayPartition.thirdTask.id
+						previousTaskId: testData.pastDatedPartition.thirdTask.id
 					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.todayPartition.firstTask.id}/drag-and-drop`);
+					expectRequestUrl(fetchMock, `/api/tasks/${testData.pastDatedPartition.firstTask.id}/drag-and-drop`);
 					expectRequestMethod(fetchMock, 'PATCH');
 					expectRequestCredentialsMode(fetchMock, 'same-origin');
 					expectRequestBody(fetchMock, requestBody);
 					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(todayTaskList, reorderedTasks);
+					expectTaskOrder(datedTaskList, reorderedTasks);
 				});
 			});
 
-			describe('within the non-today-date partition', () => {
+			describe('between different dated partitions', () => {
 				it('moves a task to the first index', async () => {
-					const expectedRank = generateKeyBetween(undefined, testData.nonTodayPastPartition.firstTask.rank);
+					const expectedRank = generateKeyBetween(undefined, testData.futureDatedPartition.firstTask.rank);
 					const response = getResponse({ rank: expectedRank });
 					fetchMock.mockResolvedValue(response);
 
 					const page = render(Page);
-					const nonTodayTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
+					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
+					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.futureDatedPartitionLabel}`);
 					const reorderedTasks = [
-						testData.nonTodayPastPartition.thirdTask,
-						testData.nonTodayPastPartition.firstTask,
-						testData.nonTodayPastPartition.secondTask
+						testData.pastDatedPartition.firstTask,
+						testData.futureDatedPartition.firstTask,
+						testData.futureDatedPartition.secondTask,
+						testData.futureDatedPartition.thirdTask
 					];
-					await dropTask(nonTodayTaskList, reorderedTasks, testData.nonTodayPastPartition.thirdTask.id);
+					await dropTask(destinationTaskList, reorderedTasks, testData.pastDatedPartition.firstTask.id);
 
 					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 					const requestBody = JSON.stringify({
-						date: testData.nonTodayPastPartitionDate.toString(),
+						date: testData.futureDatedPartitionDate.toString(),
 						done: false,
 						trashed: false
 					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.thirdTask.id}/drag-and-drop`);
-					expectRequestMethod(fetchMock, 'PATCH');
-					expectRequestCredentialsMode(fetchMock, 'same-origin');
-					expectRequestBody(fetchMock, requestBody);
-					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(nonTodayTaskList, reorderedTasks);
-				});
-
-				it('moves a task to the middle index', async () => {
-					const expectedRank = generateKeyBetween(
-						testData.nonTodayPastPartition.firstTask.rank,
-						testData.nonTodayPastPartition.secondTask.rank
-					);
-					const response = getResponse({ rank: expectedRank });
-					fetchMock.mockResolvedValue(response);
-
-					const page = render(Page);
-					const nonTodayTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
-					const reorderedTasks = [
-						testData.nonTodayPastPartition.firstTask,
-						testData.nonTodayPastPartition.thirdTask,
-						testData.nonTodayPastPartition.secondTask
-					];
-					await dropTask(nonTodayTaskList, reorderedTasks, testData.nonTodayPastPartition.thirdTask.id);
-
-					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const requestBody = JSON.stringify({
-						date: testData.nonTodayPastPartitionDate.toString(),
-						done: false,
-						trashed: false,
-						previousTaskId: testData.nonTodayPastPartition.firstTask.id
-					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.thirdTask.id}/drag-and-drop`);
-					expectRequestMethod(fetchMock, 'PATCH');
-					expectRequestCredentialsMode(fetchMock, 'same-origin');
-					expectRequestBody(fetchMock, requestBody);
-					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(nonTodayTaskList, reorderedTasks);
-				});
-
-				it('moves a task to the last index', async () => {
-					const expectedRank = generateKeyBetween(testData.nonTodayPastPartition.thirdTask.rank, undefined);
-					const response = getResponse({ rank: expectedRank });
-					fetchMock.mockResolvedValue(response);
-
-					const page = render(Page);
-					const nonTodayTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
-					const reorderedTasks = [
-						testData.nonTodayPastPartition.secondTask,
-						testData.nonTodayPastPartition.thirdTask,
-						testData.nonTodayPastPartition.firstTask
-					];
-					await dropTask(nonTodayTaskList, reorderedTasks, testData.nonTodayPastPartition.firstTask.id);
-
-					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const requestBody = JSON.stringify({
-						date: testData.nonTodayPastPartitionDate.toString(),
-						done: false,
-						trashed: false,
-						previousTaskId: testData.nonTodayPastPartition.thirdTask.id
-					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.firstTask.id}/drag-and-drop`);
-					expectRequestMethod(fetchMock, 'PATCH');
-					expectRequestCredentialsMode(fetchMock, 'same-origin');
-					expectRequestBody(fetchMock, requestBody);
-					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(nonTodayTaskList, reorderedTasks);
-				});
-			});
-
-			describe('between different non-today-date partitions', () => {
-				it('moves a task to the first index', async () => {
-					const expectedRank = generateKeyBetween(undefined, testData.nonTodayFuturePartition.firstTask.rank);
-					const response = getResponse({ rank: expectedRank });
-					fetchMock.mockResolvedValue(response);
-
-					const page = render(Page);
-					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
-					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayFuturePartitionLabel}`);
-					const reorderedTasks = [
-						testData.nonTodayPastPartition.firstTask,
-						testData.nonTodayFuturePartition.firstTask,
-						testData.nonTodayFuturePartition.secondTask,
-						testData.nonTodayFuturePartition.thirdTask
-					];
-					await dropTask(destinationTaskList, reorderedTasks, testData.nonTodayPastPartition.firstTask.id);
-
-					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const requestBody = JSON.stringify({
-						date: testData.nonTodayFuturePartitionDate.toString(),
-						done: false,
-						trashed: false
-					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.firstTask.id}/drag-and-drop`);
+					expectRequestUrl(fetchMock, `/api/tasks/${testData.pastDatedPartition.firstTask.id}/drag-and-drop`);
 					expectRequestMethod(fetchMock, 'PATCH');
 					expectRequestCredentialsMode(fetchMock, 'same-origin');
 					expectRequestBody(fetchMock, requestBody);
 					expectRequestContentType(fetchMock, 'application/json');
 					expectTaskOrder(destinationTaskList, reorderedTasks);
 					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.nonTodayPastPartition.firstTask.title })
+						within(sourceTaskList).queryByRole('listitem', { name: testData.pastDatedPartition.firstTask.title })
 					).not.toBeInTheDocument();
 				});
 
 				it('moves a task to the middle index', async () => {
 					const expectedRank = generateKeyBetween(
-						testData.nonTodayFuturePartition.firstTask.rank,
-						testData.nonTodayFuturePartition.secondTask.rank
+						testData.futureDatedPartition.firstTask.rank,
+						testData.futureDatedPartition.secondTask.rank
 					);
 					const response = getResponse({ rank: expectedRank });
 					fetchMock.mockResolvedValue(response);
 
 					const page = render(Page);
-					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
-					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayFuturePartitionLabel}`);
+					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
+					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.futureDatedPartitionLabel}`);
 					const reorderedTasks = [
-						testData.nonTodayFuturePartition.firstTask,
-						testData.nonTodayPastPartition.firstTask,
-						testData.nonTodayFuturePartition.secondTask,
-						testData.nonTodayFuturePartition.thirdTask
+						testData.futureDatedPartition.firstTask,
+						testData.pastDatedPartition.firstTask,
+						testData.futureDatedPartition.secondTask,
+						testData.futureDatedPartition.thirdTask
 					];
-					await dropTask(destinationTaskList, reorderedTasks, testData.nonTodayPastPartition.firstTask.id);
+					await dropTask(destinationTaskList, reorderedTasks, testData.pastDatedPartition.firstTask.id);
 
 					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 					const requestBody = JSON.stringify({
-						date: testData.nonTodayFuturePartitionDate.toString(),
+						date: testData.futureDatedPartitionDate.toString(),
 						done: false,
 						trashed: false,
-						previousTaskId: testData.nonTodayFuturePartition.firstTask.id
+						previousTaskId: testData.futureDatedPartition.firstTask.id
 					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.firstTask.id}/drag-and-drop`);
+					expectRequestUrl(fetchMock, `/api/tasks/${testData.pastDatedPartition.firstTask.id}/drag-and-drop`);
 					expectRequestMethod(fetchMock, 'PATCH');
 					expectRequestCredentialsMode(fetchMock, 'same-origin');
 					expectRequestBody(fetchMock, requestBody);
 					expectRequestContentType(fetchMock, 'application/json');
 					expectTaskOrder(destinationTaskList, reorderedTasks);
 					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.nonTodayPastPartition.firstTask.title })
+						within(sourceTaskList).queryByRole('listitem', { name: testData.pastDatedPartition.firstTask.title })
 					).not.toBeInTheDocument();
 				});
 
 				it('moves a task to the last index', async () => {
-					const expectedRank = generateKeyBetween(testData.nonTodayFuturePartition.thirdTask.rank, undefined);
+					const expectedRank = generateKeyBetween(testData.futureDatedPartition.thirdTask.rank, undefined);
 					const response = getResponse({ rank: expectedRank });
 					fetchMock.mockResolvedValue(response);
 
 					const page = render(Page);
-					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
-					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayFuturePartitionLabel}`);
+					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
+					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.futureDatedPartitionLabel}`);
 					const reorderedTasks = [
-						testData.nonTodayFuturePartition.firstTask,
-						testData.nonTodayFuturePartition.secondTask,
-						testData.nonTodayFuturePartition.thirdTask,
-						testData.nonTodayPastPartition.firstTask
+						testData.futureDatedPartition.firstTask,
+						testData.futureDatedPartition.secondTask,
+						testData.futureDatedPartition.thirdTask,
+						testData.pastDatedPartition.firstTask
 					];
-					await dropTask(destinationTaskList, reorderedTasks, testData.nonTodayPastPartition.firstTask.id);
+					await dropTask(destinationTaskList, reorderedTasks, testData.pastDatedPartition.firstTask.id);
 
 					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 					const requestBody = JSON.stringify({
-						date: testData.nonTodayFuturePartitionDate.toString(),
+						date: testData.futureDatedPartitionDate.toString(),
 						done: false,
 						trashed: false,
-						previousTaskId: testData.nonTodayFuturePartition.thirdTask.id
+						previousTaskId: testData.futureDatedPartition.thirdTask.id
 					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.firstTask.id}/drag-and-drop`);
+					expectRequestUrl(fetchMock, `/api/tasks/${testData.pastDatedPartition.firstTask.id}/drag-and-drop`);
 					expectRequestMethod(fetchMock, 'PATCH');
 					expectRequestCredentialsMode(fetchMock, 'same-origin');
 					expectRequestBody(fetchMock, requestBody);
 					expectRequestContentType(fetchMock, 'application/json');
 					expectTaskOrder(destinationTaskList, reorderedTasks);
 					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.nonTodayPastPartition.firstTask.title })
+						within(sourceTaskList).queryByRole('listitem', { name: testData.pastDatedPartition.firstTask.title })
 					).not.toBeInTheDocument();
 				});
 			});
@@ -1112,35 +956,35 @@ describe('backlog page tests', () => {
 				it.each([
 					[
 						'first',
-						testData.nonTodayPastPartitionDate,
-						testData.nonTodayPastPartitionLabel,
-						[testData.noDatePartition.thirdTask, ...testData.nonTodayPastPartition.tasks],
+						testData.pastDatedPartitionDate,
+						testData.pastDatedPartitionLabel,
+						[testData.noDatePartition.thirdTask, ...testData.pastDatedPartition.tasks],
 						undefined,
-						testData.nonTodayPastPartition.firstTask.rank
+						testData.pastDatedPartition.firstTask.rank
 					],
 					[
 						'middle',
-						testData.nonTodayPastPartitionDate,
-						testData.nonTodayPastPartitionLabel,
+						testData.pastDatedPartitionDate,
+						testData.pastDatedPartitionLabel,
 						[
-							testData.nonTodayPastPartition.firstTask,
+							testData.pastDatedPartition.firstTask,
 							testData.noDatePartition.thirdTask,
-							testData.nonTodayPastPartition.secondTask,
-							testData.nonTodayPastPartition.thirdTask
+							testData.pastDatedPartition.secondTask,
+							testData.pastDatedPartition.thirdTask
 						],
-						testData.nonTodayPastPartition.firstTask.rank,
-						testData.nonTodayPastPartition.secondTask.rank
+						testData.pastDatedPartition.firstTask.rank,
+						testData.pastDatedPartition.secondTask.rank
 					],
 					[
 						'last',
-						testData.nonTodayPastPartitionDate,
-						testData.nonTodayPastPartitionLabel,
-						[...testData.nonTodayPastPartition.tasks, testData.noDatePartition.thirdTask],
-						testData.nonTodayPastPartition.thirdTask.rank,
+						testData.pastDatedPartitionDate,
+						testData.pastDatedPartitionLabel,
+						[...testData.pastDatedPartition.tasks, testData.noDatePartition.thirdTask],
+						testData.pastDatedPartition.thirdTask.rank,
 						undefined
 					]
 				])(
-					'moves a task to the %s index of the non-today-date partition',
+					'moves a task to the %s index of the dated partition',
 					async (_, destinationDate, destinationDateLabel, reorderedTasks, previousRank, nextRank) => {
 						const response = getResponse({ rank: generateKeyBetween(previousRank, nextRank) });
 						fetchMock.mockResolvedValue(response);
@@ -1169,65 +1013,13 @@ describe('backlog page tests', () => {
 						).not.toBeInTheDocument();
 					}
 				);
-
-				it.each([
-					[
-						'first',
-						[testData.noDatePartition.thirdTask, ...testData.todayPartition.tasks],
-						undefined,
-						testData.todayPartition.firstTask.rank
-					],
-					[
-						'middle',
-						[
-							testData.todayPartition.firstTask,
-							testData.noDatePartition.thirdTask,
-							testData.todayPartition.secondTask,
-							testData.todayPartition.thirdTask
-						],
-						testData.todayPartition.firstTask.rank,
-						testData.todayPartition.secondTask.rank
-					],
-					[
-						'last',
-						[...testData.todayPartition.tasks, testData.noDatePartition.thirdTask],
-						testData.todayPartition.thirdTask.rank,
-						undefined
-					]
-				])('moves a task to the %s index of the today partition', async (_, reorderedTasks, previousRank, nextRank) => {
-					const response = getResponse({ rank: generateKeyBetween(previousRank, nextRank) });
-					fetchMock.mockResolvedValue(response);
-
-					const page = render(Page);
-					const sourceTaskList = page.getByLabelText('Tasks without a date');
-					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
-					await dropTask(destinationTaskList, reorderedTasks, testData.noDatePartition.thirdTask.id);
-
-					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const draggedTaskIndex = reorderedTasks.findIndex((task) => task.id === testData.noDatePartition.thirdTask.id);
-					const requestBody = JSON.stringify({
-						date: testData.todayPartitionDate.toString(),
-						done: false,
-						trashed: false,
-						previousTaskId: reorderedTasks[draggedTaskIndex - 1]?.id
-					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.noDatePartition.thirdTask.id}/drag-and-drop`);
-					expectRequestMethod(fetchMock, 'PATCH');
-					expectRequestCredentialsMode(fetchMock, 'same-origin');
-					expectRequestBody(fetchMock, requestBody);
-					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(destinationTaskList, reorderedTasks);
-					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.noDatePartition.thirdTask.title })
-					).not.toBeInTheDocument();
-				});
 			});
 
-			describe('from the non-today-date partition', () => {
+			describe('from the dated partition', () => {
 				it.each([
 					[
 						'first',
-						[testData.nonTodayPastPartition.thirdTask, ...testData.noDatePartition.tasks],
+						[testData.pastDatedPartition.thirdTask, ...testData.noDatePartition.tasks],
 						undefined,
 						testData.noDatePartition.firstTask.rank
 					],
@@ -1235,7 +1027,7 @@ describe('backlog page tests', () => {
 						'middle',
 						[
 							testData.noDatePartition.firstTask,
-							testData.nonTodayPastPartition.thirdTask,
+							testData.pastDatedPartition.thirdTask,
 							testData.noDatePartition.secondTask,
 							testData.noDatePartition.thirdTask
 						],
@@ -1244,7 +1036,7 @@ describe('backlog page tests', () => {
 					],
 					[
 						'last',
-						[...testData.noDatePartition.tasks, testData.nonTodayPastPartition.thirdTask],
+						[...testData.noDatePartition.tasks, testData.pastDatedPartition.thirdTask],
 						testData.noDatePartition.thirdTask.rank,
 						undefined
 					]
@@ -1253,182 +1045,25 @@ describe('backlog page tests', () => {
 					fetchMock.mockResolvedValue(response);
 
 					const page = render(Page);
-					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
+					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
 					const destinationTaskList = page.getByLabelText('Tasks without a date');
-					await dropTask(destinationTaskList, reorderedTasks, testData.nonTodayPastPartition.thirdTask.id);
+					await dropTask(destinationTaskList, reorderedTasks, testData.pastDatedPartition.thirdTask.id);
 
 					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const draggedTaskIndex = reorderedTasks.findIndex((task) => task.id === testData.nonTodayPastPartition.thirdTask.id);
+					const draggedTaskIndex = reorderedTasks.findIndex((task) => task.id === testData.pastDatedPartition.thirdTask.id);
 					const requestBody = JSON.stringify({
 						done: false,
 						trashed: false,
 						previousTaskId: reorderedTasks[draggedTaskIndex - 1]?.id
 					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.thirdTask.id}/drag-and-drop`);
+					expectRequestUrl(fetchMock, `/api/tasks/${testData.pastDatedPartition.thirdTask.id}/drag-and-drop`);
 					expectRequestMethod(fetchMock, 'PATCH');
 					expectRequestCredentialsMode(fetchMock, 'same-origin');
 					expectRequestBody(fetchMock, requestBody);
 					expectRequestContentType(fetchMock, 'application/json');
 					expectTaskOrder(destinationTaskList, reorderedTasks);
 					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.nonTodayPastPartition.thirdTask.title })
-					).not.toBeInTheDocument();
-				});
-
-				it.each([
-					[
-						'first',
-						[testData.nonTodayPastPartition.thirdTask, ...testData.todayPartition.tasks],
-						undefined,
-						testData.todayPartition.firstTask.rank
-					],
-					[
-						'middle',
-						[
-							testData.todayPartition.firstTask,
-							testData.nonTodayPastPartition.thirdTask,
-							testData.todayPartition.secondTask,
-							testData.todayPartition.thirdTask
-						],
-						testData.todayPartition.firstTask.rank,
-						testData.todayPartition.secondTask.rank
-					],
-					[
-						'last',
-						[...testData.todayPartition.tasks, testData.nonTodayPastPartition.thirdTask],
-						testData.todayPartition.thirdTask.rank,
-						undefined
-					]
-				])('moves a task to the %s index of the today partition', async (_, reorderedTasks, previousRank, nextRank) => {
-					const response = getResponse({ rank: generateKeyBetween(previousRank, nextRank) });
-					fetchMock.mockResolvedValue(response);
-
-					const page = render(Page);
-					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
-					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
-					await dropTask(destinationTaskList, reorderedTasks, testData.nonTodayPastPartition.thirdTask.id);
-
-					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const draggedTaskIndex = reorderedTasks.findIndex((task) => task.id === testData.nonTodayPastPartition.thirdTask.id);
-					const requestBody = JSON.stringify({
-						date: testData.todayPartitionDate.toString(),
-						done: false,
-						trashed: false,
-						previousTaskId: reorderedTasks[draggedTaskIndex - 1]?.id
-					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.nonTodayPastPartition.thirdTask.id}/drag-and-drop`);
-					expectRequestMethod(fetchMock, 'PATCH');
-					expectRequestCredentialsMode(fetchMock, 'same-origin');
-					expectRequestBody(fetchMock, requestBody);
-					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(destinationTaskList, reorderedTasks);
-					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.nonTodayPastPartition.thirdTask.title })
-					).not.toBeInTheDocument();
-				});
-			});
-
-			describe('from the today partition', () => {
-				it.each([
-					[
-						'first',
-						[testData.todayPartition.thirdTask, ...testData.noDatePartition.tasks],
-						undefined,
-						testData.noDatePartition.firstTask.rank
-					],
-					[
-						'middle',
-						[
-							testData.noDatePartition.firstTask,
-							testData.todayPartition.thirdTask,
-							testData.noDatePartition.secondTask,
-							testData.noDatePartition.thirdTask
-						],
-						testData.noDatePartition.firstTask.rank,
-						testData.noDatePartition.secondTask.rank
-					],
-					[
-						'last',
-						[...testData.noDatePartition.tasks, testData.todayPartition.thirdTask],
-						testData.noDatePartition.thirdTask.rank,
-						undefined
-					]
-				])('moves a task to the %s index of the no-date partition', async (_, reorderedTasks, previousRank, nextRank) => {
-					const response = getResponse({ rank: generateKeyBetween(previousRank, nextRank) });
-					fetchMock.mockResolvedValue(response);
-
-					const page = render(Page);
-					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
-					const destinationTaskList = page.getByLabelText('Tasks without a date');
-					await dropTask(destinationTaskList, reorderedTasks, testData.todayPartition.thirdTask.id);
-
-					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const draggedTaskIndex = reorderedTasks.findIndex((task) => task.id === testData.todayPartition.thirdTask.id);
-					const requestBody = JSON.stringify({
-						done: false,
-						trashed: false,
-						previousTaskId: reorderedTasks[draggedTaskIndex - 1]?.id
-					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.todayPartition.thirdTask.id}/drag-and-drop`);
-					expectRequestMethod(fetchMock, 'PATCH');
-					expectRequestCredentialsMode(fetchMock, 'same-origin');
-					expectRequestBody(fetchMock, requestBody);
-					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(destinationTaskList, reorderedTasks);
-					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.todayPartition.thirdTask.title })
-					).not.toBeInTheDocument();
-				});
-
-				it.each([
-					[
-						'first',
-						[testData.todayPartition.thirdTask, ...testData.nonTodayPastPartition.tasks],
-						undefined,
-						testData.nonTodayPastPartition.firstTask.rank
-					],
-					[
-						'middle',
-						[
-							testData.nonTodayPastPartition.firstTask,
-							testData.todayPartition.thirdTask,
-							testData.nonTodayPastPartition.secondTask,
-							testData.nonTodayPastPartition.thirdTask
-						],
-						testData.nonTodayPastPartition.firstTask.rank,
-						testData.nonTodayPastPartition.secondTask.rank
-					],
-					[
-						'last',
-						[...testData.nonTodayPastPartition.tasks, testData.todayPartition.thirdTask],
-						testData.nonTodayPastPartition.thirdTask.rank,
-						undefined
-					]
-				])('moves a task to the %s index of the non-today-date partition', async (_, reorderedTasks, previousRank, nextRank) => {
-					const response = getResponse({ rank: generateKeyBetween(previousRank, nextRank) });
-					fetchMock.mockResolvedValue(response);
-
-					const page = render(Page);
-					const sourceTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
-					const destinationTaskList = page.getByLabelText(`Tasks dated ${testData.nonTodayPastPartitionLabel}`);
-					await dropTask(destinationTaskList, reorderedTasks, testData.todayPartition.thirdTask.id);
-
-					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-					const draggedTaskIndex = reorderedTasks.findIndex((task) => task.id === testData.todayPartition.thirdTask.id);
-					const requestBody = JSON.stringify({
-						date: testData.nonTodayPastPartitionDate.toString(),
-						done: false,
-						trashed: false,
-						previousTaskId: reorderedTasks[draggedTaskIndex - 1]?.id
-					});
-					expectRequestUrl(fetchMock, `/api/tasks/${testData.todayPartition.thirdTask.id}/drag-and-drop`);
-					expectRequestMethod(fetchMock, 'PATCH');
-					expectRequestCredentialsMode(fetchMock, 'same-origin');
-					expectRequestBody(fetchMock, requestBody);
-					expectRequestContentType(fetchMock, 'application/json');
-					expectTaskOrder(destinationTaskList, reorderedTasks);
-					expect(
-						within(sourceTaskList).queryByRole('listitem', { name: testData.todayPartition.thirdTask.title })
+						within(sourceTaskList).queryByRole('listitem', { name: testData.pastDatedPartition.thirdTask.title })
 					).not.toBeInTheDocument();
 				});
 			});
@@ -1438,12 +1073,10 @@ describe('backlog page tests', () => {
 			it('does not enable infinite scrolling for exhausted partitions', () => {
 				const page = render(Page);
 				const noDateColumn = getTaskColumn(page, 'No Date Assigned');
-				const todayColumn = getTaskColumn(page, 'Today');
-				const nonTodayColumn = getTaskColumn(page, 'Date Assigned');
+				const datedColumn = getTaskColumn(page, 'Date Assigned');
 
 				expect(noDateColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(todayColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(nonTodayColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
+				expect(datedColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 				expect(fetchMock).not.toHaveBeenCalled();
 			});
 		});
@@ -1452,9 +1085,8 @@ describe('backlog page tests', () => {
 	describe('has more tasks scenario', () => {
 		beforeEach(() => {
 			undatedTaskStore.addPage(testData.noDatePartition.tasks, true);
-			datedUntrashedOpenTaskStore.addTodayPage(testData.todayPartition.tasks, true);
-			datedUntrashedOpenTaskStore.addNonTodayPage(
-				[...testData.nonTodayPastPartition.tasks, ...testData.nonTodayFuturePartition.tasks],
+			datedUntrashedOpenTaskStore.addAllTasksPage(
+				[...testData.pastDatedPartition.tasks, ...testData.futureDatedPartition.tasks],
 				true
 			);
 		});
@@ -1468,7 +1100,7 @@ describe('backlog page tests', () => {
 					rank: generateKeyBetween(testData.noDatePartition.thirdTask.rank, undefined)
 				};
 				const nextTask: UndatedTaskResponse = { ...nextTaskResponse, done: false };
-				const existingDatedTasks = [...datedUntrashedOpenTaskStore.datedUntrashedOpenTasks];
+				const existingDatedTasks = [...datedUntrashedOpenTaskStore.allTasks];
 				const resolveFetch = mockPendingFetch(fetchMock);
 
 				const page = render(Page);
@@ -1483,7 +1115,6 @@ describe('backlog page tests', () => {
 				expectRequestBody(fetchMock, undefined);
 				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.noDatePartition.thirdTask.rank);
 				expect(within(noDateColumn).getByLabelText('Loading more items')).toBeInTheDocument();
-				expect(within(getTaskColumn(page, 'Today')).queryByLabelText('Loading more items')).not.toBeInTheDocument();
 				expect(within(getTaskColumn(page, 'Date Assigned')).queryByLabelText('Loading more items')).not.toBeInTheDocument();
 
 				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
@@ -1492,112 +1123,68 @@ describe('backlog page tests', () => {
 				expect(undatedTaskStore.hasMore).toBe(false);
 				expectTaskToBePresent(noDateColumn, nextTask.title, nextTask.description, category.title);
 				expect(noDateColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTasks).toEqual(existingDatedTasks);
+				expect(datedUntrashedOpenTaskStore.allTasks).toEqual(existingDatedTasks);
 			});
 
-			it('loads more tasks dated today', async () => {
-				const nextTaskResponse = {
-					id: 13,
-					categoryId: category.id,
-					title: 'Pick up the parcel',
-					date: testData.todayPartitionDate.toString(),
-					rank: generateKeyBetween(testData.todayPartition.thirdTask.rank, undefined)
-				};
-				const nextTask: DatedUntrashedOpenTaskResponse = {
-					...nextTaskResponse,
-					date: testData.todayPartitionDate,
-					done: false
-				};
-				const existingNonTodayTasks = [...datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks];
-				const resolveFetch = mockPendingFetch(fetchMock);
-
-				const page = render(Page);
-				const todayColumn = getTaskColumn(page, 'Today');
-				const loadingSentinel = getLoadingSentinel(todayColumn);
-				intersectionObserverMock.enterNode(loadingSentinel);
-
-				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-open-today');
-				expectRequestMethod(fetchMock, 'GET');
-				expectRequestCredentialsMode(fetchMock, 'same-origin');
-				expectRequestBody(fetchMock, undefined);
-				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.todayPartition.thirdTask.rank);
-				expect(within(todayColumn).getByLabelText('Loading more items')).toBeInTheDocument();
-				expect(within(getTaskColumn(page, 'Date Assigned')).queryByLabelText('Loading more items')).not.toBeInTheDocument();
-
-				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
-
-				await waitFor(() => expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toContainEqual(nextTask));
-				expect(datedUntrashedOpenTaskStore.todayTasksHasMore).toBe(false);
-				expectTaskToBePresent(todayColumn, nextTask.title, nextTask.description, category.title);
-				expect(todayColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks).toEqual(existingNonTodayTasks);
-			});
-
-			it('loads more tasks with a non-today date', async () => {
+			it('loads more tasks with a date other than today', async () => {
 				const nextTaskResponse = {
 					id: 13,
 					categoryId: category.id,
 					title: 'Check in for the train',
-					date: testData.nonTodayFuturePartitionDate.toString(),
-					rank: generateKeyBetween(testData.nonTodayFuturePartition.thirdTask.rank, undefined)
+					date: testData.futureDatedPartitionDate.toString(),
+					rank: generateKeyBetween(testData.futureDatedPartition.thirdTask.rank, undefined)
 				};
 				const nextTask: DatedUntrashedOpenTaskResponse = {
 					...nextTaskResponse,
-					date: testData.nonTodayFuturePartitionDate,
+					date: testData.futureDatedPartitionDate,
 					done: false
 				};
-				const existingTodayTasks = [...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks];
 				const resolveFetch = mockPendingFetch(fetchMock);
 
 				const page = render(Page);
-				const nonTodayColumn = getTaskColumn(page, 'Date Assigned');
-				const loadingSentinel = getLoadingSentinel(nonTodayColumn);
+				const datedColumn = getTaskColumn(page, 'Date Assigned');
+				const loadingSentinel = getLoadingSentinel(datedColumn);
 				intersectionObserverMock.enterNode(loadingSentinel);
 
 				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-open-non-today');
+				expectRequestPath(fetchMock, '/api/tasks/dated-untrashed-open');
 				expectRequestMethod(fetchMock, 'GET');
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, undefined);
-				expect(getRequestSearchParameter(fetchMock, 'date')).toBe(testData.nonTodayFuturePartitionDate.toString());
-				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.nonTodayFuturePartition.thirdTask.rank);
-				expect(within(nonTodayColumn).getByLabelText('Loading more items')).toBeInTheDocument();
-				expect(within(getTaskColumn(page, 'Today')).queryByLabelText('Loading more items')).not.toBeInTheDocument();
+				expect(getRequestSearchParameter(fetchMock, 'date')).toBe(testData.futureDatedPartitionDate.toString());
+				expect(getRequestSearchParameter(fetchMock, 'rank')).toBe(testData.futureDatedPartition.thirdTask.rank);
+				expect(within(datedColumn).getByLabelText('Loading more items')).toBeInTheDocument();
 
 				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
 
-				await waitFor(() => expect(datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks).toContainEqual(nextTask));
-				expect(datedUntrashedOpenTaskStore.nonTodayTasksHasMore).toBe(false);
-				const taskList = page.getByLabelText(`Tasks dated ${testData.nonTodayFuturePartitionLabel}`);
+				await waitFor(() => expect(datedUntrashedOpenTaskStore.allTasks).toContainEqual(nextTask));
+				expect(datedUntrashedOpenTaskStore.allTasksHasMore).toBe(false);
+				const taskList = page.getByLabelText(`Tasks dated ${testData.futureDatedPartitionLabel}`);
 				expectTaskToBePresent(taskList, nextTask.title, nextTask.description, category.title);
-				expect(nonTodayColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toEqual(existingTodayTasks);
+				expect(datedColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 			});
 
 			it('disables infinite scrolling while a task is being dragged', async () => {
 				const page = render(Page);
 				const noDateColumn = getTaskColumn(page, 'No Date Assigned');
-				const todayColumn = getTaskColumn(page, 'Today');
-				const nonTodayColumn = getTaskColumn(page, 'Date Assigned');
+				const datedColumn = getTaskColumn(page, 'Date Assigned');
 				const noDateLoadingSentinel = getLoadingSentinel(noDateColumn);
-				const todayLoadingSentinel = getLoadingSentinel(todayColumn);
-				const nonTodayLoadingSentinel = getLoadingSentinel(nonTodayColumn);
+				const datedLoadingSentinel = getLoadingSentinel(datedColumn);
 
-				const todayTaskList = page.getByLabelText(`Tasks dated ${testData.todayPartitionLabel}`);
-				const event = new CustomEvent<DndEvent<DatedUntrashedOpenTaskResponse>>('consider', {
+				const noDateTaskList = page.getByLabelText('Tasks without a date');
+				const event = new CustomEvent<DndEvent<UndatedTaskResponse>>('consider', {
 					detail: {
-						items: testData.todayPartition.tasks,
+						items: testData.noDatePartition.tasks,
 						info: {
 							trigger: TRIGGERS.DRAG_STARTED,
-							id: String(testData.todayPartition.firstTask.id),
+							id: String(testData.noDatePartition.firstTask.id),
 							source: SOURCES.POINTER
 						}
 					}
 				});
-				await fireEvent(todayTaskList, event);
+				await fireEvent(noDateTaskList, event);
 
-				intersectionObserverMock.enterNodes([noDateLoadingSentinel, todayLoadingSentinel, nonTodayLoadingSentinel]);
+				intersectionObserverMock.enterNodes([noDateLoadingSentinel, datedLoadingSentinel]);
 				expect(fetchMock).not.toHaveBeenCalled();
 			});
 		});
@@ -1619,8 +1206,8 @@ type TaskPartition<Task> = {
 };
 
 function createTestData() {
-	const nonTodayPastDate = todayDate.subtract({ days: 1 });
-	const nonTodayFutureDate = todayDate.add({ days: 1 });
+	const pastDatedDate = todayDate.subtract({ days: 1 });
+	const futureDatedDate = todayDate.add({ days: 1 });
 	let taskId = 1;
 
 	const noDateTaskDetails = [
@@ -1637,48 +1224,33 @@ function createTestData() {
 		done: false
 	}));
 
-	const todayTaskDetails = [
-		{ title: 'Buy groceries' },
-		{ title: 'Submit the expense report', description: 'Attach the train and hotel receipts before submitting.' },
-		{ title: 'Water the balcony plants', description: 'Check the herbs and tomatoes before watering.' }
-	] as const;
-	const todayTaskRanks = generateNKeysBetween(undefined, undefined, todayTaskDetails.length);
-	const todayTasks: DatedUntrashedOpenTaskResponse[] = todayTaskDetails.map((details, index) => ({
-		...details,
-		id: taskId++,
-		categoryId: category.id,
-		date: todayDate,
-		rank: todayTaskRanks[index],
-		done: false
-	}));
-
-	const nonTodayPastTaskDetails = [
+	const pastDatedTaskDetails = [
 		{ title: 'Renew the library books', description: 'Extend the loans that are due this week.' },
 		{ title: 'Reply to the dentist', description: 'Confirm the proposed appointment for next month.' },
 		{ title: 'Back up the laptop' }
 	] as const;
-	const nonTodayPastTaskRanks = generateNKeysBetween(undefined, undefined, nonTodayPastTaskDetails.length);
-	const nonTodayPastTasks: DatedUntrashedOpenTaskResponse[] = nonTodayPastTaskDetails.map((details, index) => ({
+	const pastDatedTaskRanks = generateNKeysBetween(undefined, undefined, pastDatedTaskDetails.length);
+	const pastDatedTasks: DatedUntrashedOpenTaskResponse[] = pastDatedTaskDetails.map((details, index) => ({
 		...details,
 		id: taskId++,
 		categoryId: category.id,
-		date: nonTodayPastDate,
-		rank: nonTodayPastTaskRanks[index],
+		date: pastDatedDate,
+		rank: pastDatedTaskRanks[index],
 		done: false
 	}));
 
-	const nonTodayFutureTaskDetails = [
+	const futureDatedTaskDetails = [
 		{ title: 'Pack the conference bag', description: 'Include the charger, notebook, and name badge.' },
 		{ title: 'Confirm the train seat', description: 'Check the carriage and seat number in the booking.' },
 		{ title: 'Download the city map', description: 'Save an offline map before leaving home.' }
 	] as const;
-	const nonTodayFutureTaskRanks = generateNKeysBetween(undefined, undefined, nonTodayFutureTaskDetails.length);
-	const nonTodayFutureTasks: DatedUntrashedOpenTaskResponse[] = nonTodayFutureTaskDetails.map((details, index) => ({
+	const futureDatedTaskRanks = generateNKeysBetween(undefined, undefined, futureDatedTaskDetails.length);
+	const futureDatedTasks: DatedUntrashedOpenTaskResponse[] = futureDatedTaskDetails.map((details, index) => ({
 		...details,
 		id: taskId++,
 		categoryId: category.id,
-		date: nonTodayFutureDate,
-		rank: nonTodayFutureTaskRanks[index],
+		date: futureDatedDate,
+		rank: futureDatedTaskRanks[index],
 		done: false
 	}));
 
@@ -1688,39 +1260,30 @@ function createTestData() {
 		thirdTask: noDateTasks[2]!,
 		tasks: noDateTasks
 	};
-	const todayPartition: TaskPartition<DatedUntrashedOpenTaskResponse> = {
-		firstTask: todayTasks[0]!,
-		secondTask: todayTasks[1]!,
-		thirdTask: todayTasks[2]!,
-		tasks: todayTasks
+	const pastDatedPartition: TaskPartition<DatedUntrashedOpenTaskResponse> = {
+		firstTask: pastDatedTasks[0]!,
+		secondTask: pastDatedTasks[1]!,
+		thirdTask: pastDatedTasks[2]!,
+		tasks: pastDatedTasks
 	};
-	const nonTodayPastPartition: TaskPartition<DatedUntrashedOpenTaskResponse> = {
-		firstTask: nonTodayPastTasks[0]!,
-		secondTask: nonTodayPastTasks[1]!,
-		thirdTask: nonTodayPastTasks[2]!,
-		tasks: nonTodayPastTasks
-	};
-	const nonTodayFuturePartition: TaskPartition<DatedUntrashedOpenTaskResponse> = {
-		firstTask: nonTodayFutureTasks[0]!,
-		secondTask: nonTodayFutureTasks[1]!,
-		thirdTask: nonTodayFutureTasks[2]!,
-		tasks: nonTodayFutureTasks
+	const futureDatedPartition: TaskPartition<DatedUntrashedOpenTaskResponse> = {
+		firstTask: futureDatedTasks[0]!,
+		secondTask: futureDatedTasks[1]!,
+		thirdTask: futureDatedTasks[2]!,
+		tasks: futureDatedTasks
 	};
 
-	const nonTodayPastPartitionLabel = `${String(nonTodayPastDate.day).padStart(2, '0')}.${String(nonTodayPastDate.month).padStart(2, '0')}.${nonTodayPastDate.year}`;
-	const nonTodayFuturePartitionLabel = `${String(nonTodayFutureDate.day).padStart(2, '0')}.${String(nonTodayFutureDate.month).padStart(2, '0')}.${nonTodayFutureDate.year}`;
+	const pastDatedPartitionLabel = `${String(pastDatedDate.day).padStart(2, '0')}.${String(pastDatedDate.month).padStart(2, '0')}.${pastDatedDate.year}`;
+	const futureDatedPartitionLabel = `${String(futureDatedDate.day).padStart(2, '0')}.${String(futureDatedDate.month).padStart(2, '0')}.${futureDatedDate.year}`;
 
 	return {
 		noDatePartition,
-		todayPartition,
-		todayPartitionDate: todayDate,
-		todayPartitionLabel: 'Today',
-		nonTodayPastPartition,
-		nonTodayPastPartitionDate: nonTodayPastDate,
-		nonTodayPastPartitionLabel,
-		nonTodayFuturePartition,
-		nonTodayFuturePartitionDate: nonTodayFutureDate,
-		nonTodayFuturePartitionLabel
+		pastDatedPartition,
+		pastDatedPartitionDate: pastDatedDate,
+		pastDatedPartitionLabel,
+		futureDatedPartition,
+		futureDatedPartitionDate: futureDatedDate,
+		futureDatedPartitionLabel
 	};
 }
 

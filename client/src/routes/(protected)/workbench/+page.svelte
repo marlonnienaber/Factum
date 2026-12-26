@@ -44,8 +44,8 @@
 	let selectionEnabled = $state(false);
 	let selectedTaskIds = $state<number[]>([]);
 	let unselectedCategoryIds = $state<number[]>([]);
-	let openTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks]);
-	let doneTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedDoneTaskStore.datedUntrashedDoneTasks]);
+	let openTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedOpenTaskStore.todayTasks]);
+	let doneTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedDoneTaskStore.todayTasks]);
 	const allSelectedTasksOpen = $derived(areAllSelectedTasksOpen());
 	const allSelectedTasksDone = $derived(areAllSelectedTasksDone());
 	const batchSizeExceeded = $derived(selectedTaskIds.length > maximumBatchSize);
@@ -54,8 +54,8 @@
 
 	$effect.pre(() => {
 		if (dragging) return;
-		openTaskDragItems = [...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks];
-		doneTaskDragItems = [...datedUntrashedDoneTaskStore.datedUntrashedDoneTasks];
+		openTaskDragItems = [...datedUntrashedOpenTaskStore.todayTasks];
+		doneTaskDragItems = [...datedUntrashedDoneTaskStore.todayTasks];
 	});
 
 	function handleConsider(event: CustomEvent<DndEvent<TaskDragItem>>, done: boolean): void {
@@ -70,8 +70,8 @@
 		const taskDragItemId = Number(event.detail.info.id);
 		const wasTaskDragItemDroppedIntoZone = event.detail.info.trigger === TRIGGERS.DROPPED_INTO_ZONE;
 		const taskExists =
-			datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.some((task) => task.id === taskDragItemId) ||
-			datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.some((task) => task.id === taskDragItemId);
+			datedUntrashedOpenTaskStore.todayTasks.some((task) => task.id === taskDragItemId) ||
+			datedUntrashedDoneTaskStore.todayTasks.some((task) => task.id === taskDragItemId);
 		if (wasTaskDragItemDroppedIntoZone && taskExists) {
 			const taskDragItemIndex = taskDragItems.findIndex((task) => task.id === taskDragItemId);
 			const request: TaskDragAndDropRequest = {
@@ -179,8 +179,8 @@
 		unselectedCategoryIds = nextUnselectedCategoryIds;
 		const selectedCategoryIds = getSelectedCategoryIds();
 		if (selectedCategoryIds.length === 0) {
-			datedUntrashedOpenTaskStore.clearTodayPages();
-			datedUntrashedDoneTaskStore.reset();
+			datedUntrashedOpenTaskStore.clearTodayTasksPages();
+			datedUntrashedDoneTaskStore.clearTodayTasksPages();
 		} else {
 			void taskService.fetchDatedUntrashedOpenTodayTasks(undefined, selectedCategoryIds);
 			void taskService.fetchDatedUntrashedDoneTodayTasks(undefined, selectedCategoryIds);
@@ -194,14 +194,14 @@
 	}
 
 	function loadMoreOpenTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.at(-1);
+		const lastLoadedTask = datedUntrashedOpenTaskStore.todayTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
 			return taskService.fetchDatedUntrashedOpenTodayTasks(lastLoadedTask.rank, getSelectedCategoryIds());
 		}
 	}
 
 	function loadMoreDoneTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.at(-1);
+		const lastLoadedTask = datedUntrashedDoneTaskStore.todayTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
 			return taskService.fetchDatedUntrashedDoneTodayTasks(lastLoadedTask.rank, getSelectedCategoryIds());
 		}
@@ -210,7 +210,7 @@
 	function areAllSelectedTasksOpen(): boolean {
 		const atLeastOneTaskSelected = selectedTaskIds.length > 0;
 		const everySelectedTaskIsOpen = selectedTaskIds.every((taskId) =>
-			datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.some((task) => task.id === taskId)
+			datedUntrashedOpenTaskStore.todayTasks.some((task) => task.id === taskId)
 		);
 		return atLeastOneTaskSelected && everySelectedTaskIsOpen;
 	}
@@ -218,7 +218,7 @@
 	function areAllSelectedTasksDone(): boolean {
 		const atLeastOneTaskSelected = selectedTaskIds.length > 0;
 		const everySelectedTaskIsDone = selectedTaskIds.every((taskId) =>
-			datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.some((task) => task.id === taskId)
+			datedUntrashedDoneTaskStore.todayTasks.some((task) => task.id === taskId)
 		);
 		return atLeastOneTaskSelected && everySelectedTaskIsDone;
 	}
@@ -332,7 +332,11 @@
 	</section>
 	<section class="done-tasks-section">
 		<h1>Done</h1>
-		<InfiniteScrollContainer hasMore={datedUntrashedDoneTaskStore.hasMore} disabled={dragging} loadMore={loadMoreDoneTasks}>
+		<InfiniteScrollContainer
+			hasMore={datedUntrashedDoneTaskStore.todayTasksHasMore}
+			disabled={dragging}
+			loadMore={loadMoreDoneTasks}
+		>
 			<div
 				class="task-item-drop-zone"
 				aria-label="Done tasks"

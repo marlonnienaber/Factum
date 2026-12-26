@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
+	import { CalendarDays, MousePointer2, PencilSparkles, Plus, SquareX, Trash2, XCircle } from '@lucide/svelte';
 	import Button from '$lib/components/shared/button.svelte';
 	import InfiniteScrollContainer from '$lib/components/shared/infinite-scroll-container.svelte';
 	import TaskDialog from '$lib/components/taskCreation/task-dialog.svelte';
@@ -20,7 +20,6 @@
 
 	const maximumBatchSize = 50;
 	const todayDate = today(getLocalTimeZone());
-	const todayDateKey = todayDate.toString();
 
 	let taskDialogOpen = $state(false);
 	let taskDialogTask = $state<DatedUntrashedOpenTaskResponse | UndatedTaskResponse>();
@@ -28,18 +27,16 @@
 	let selectionEnabled = $state(false);
 	let selectedTaskIds = $state<number[]>([]);
 	let undatedTaskDragItems = $state<TaskDragItem[]>([...undatedTaskStore.undatedTasks]);
-	let todayTaskDragItems = $state<TaskDragItem[]>([...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks]);
 	let dateKeyToDatedTaskDragItemsRecord = $state<Record<string, TaskDragItem[]>>(createGroupKeyToDatedTaskItemsRecord());
 
 	$effect.pre(() => {
 		if (dragging) return;
 		undatedTaskDragItems = [...undatedTaskStore.undatedTasks];
-		todayTaskDragItems = [...datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks];
 		dateKeyToDatedTaskDragItemsRecord = createGroupKeyToDatedTaskItemsRecord();
 	});
 
 	function createGroupKeyToDatedTaskItemsRecord(): Record<string, TaskDragItem[]> {
-		const dateKeyToTaskDragItemsMap = Map.groupBy(datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks, (task) =>
+		const dateKeyToTaskDragItemsMap = Map.groupBy(datedUntrashedOpenTaskStore.allTasks, (task) =>
 			task.date.toString()
 		);
 		return Object.fromEntries(dateKeyToTaskDragItemsMap);
@@ -58,7 +55,7 @@
 		const wasTaskDragItemDroppedIntoZoneOfHandler = event.detail.info.trigger === TRIGGERS.DROPPED_INTO_ZONE;
 		const doesTaskForTaskDragItemIdExist =
 			undatedTaskStore.undatedTasks.some((task) => task.id === taskDragItemId) ||
-			datedUntrashedOpenTaskStore.datedUntrashedOpenTasks.some((task) => task.id === taskDragItemId);
+			datedUntrashedOpenTaskStore.allTasks.some((task) => task.id === taskDragItemId);
 		if (wasTaskDragItemDroppedIntoZoneOfHandler && doesTaskForTaskDragItemIdExist) {
 			const taskDragItemIndex = taskDragItems.findIndex((task) => task.id === taskDragItemId);
 			const request: TaskDragAndDropRequest = {
@@ -74,9 +71,7 @@
 	}
 
 	function setTaskDragItems(taskDragItems: TaskDragItem[], dateKey?: string): void {
-		if (dateKey === todayDateKey) {
-			todayTaskDragItems = taskDragItems;
-		} else if (dateKey) {
+		if (dateKey) {
 			dateKeyToDatedTaskDragItemsRecord = {
 				...dateKeyToDatedTaskDragItemsRecord,
 				[dateKey]: taskDragItems
@@ -100,8 +95,17 @@
 		taskDialogOpen = true;
 	}
 
+	async function moveTaskToToday(task: UndatedTaskResponse): Promise<void> {
+		const request: TaskDragAndDropRequest = {
+			date: todayDate,
+			done: false,
+			trashed: false
+		};
+		await taskService.dragAndDropTask(task.id, request);
+	}
+
 	function getTaskActions(task: DatedUntrashedOpenTaskResponse | UndatedTaskResponse) {
-		return [
+		const actions = [
 			{ label: 'Edit', icon: PencilSparkles, onclick: () => openTaskDialog(task) },
 			{
 				label: 'Trash',
@@ -109,6 +113,11 @@
 				onclick: () => taskService.trashTask(task.id)
 			}
 		];
+		if (!('date' in task)) {
+			const todayAction = { label: 'Today', icon: CalendarDays, onclick: () => moveTaskToToday(task) };
+			actions.unshift(todayAction);
+		}
+		return actions;
 	}
 
 	function loadMoreUndatedTasks(): Promise<void> | undefined {
@@ -116,16 +125,11 @@
 		if (lastLoadedTaskRank !== undefined) return taskService.fetchUndatedTasks(lastLoadedTaskRank);
 	}
 
-	function loadMoreDatedUntrashedOpenNonTodayTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedOpenTaskStore.datedUntrashedOpenNonTodayTasks.at(-1);
+	function loadMoreDatedUntrashedOpenTasks(): Promise<void> | undefined {
+		const lastLoadedTask = datedUntrashedOpenTaskStore.allTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
-			return taskService.fetchDatedUntrashedOpenNonTodayTasks({ date: lastLoadedTask.date, rank: lastLoadedTask.rank });
+			return taskService.fetchDatedUntrashedOpenTasks({ date: lastLoadedTask.date, rank: lastLoadedTask.rank });
 		}
-	}
-
-	function loadMoreDatedUntrashedOpenTodayTasks(): Promise<void> | undefined {
-		const lastLoadedTaskRank = datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks.at(-1)?.rank;
-		if (lastLoadedTaskRank !== undefined) return taskService.fetchDatedUntrashedOpenTodayTasks(lastLoadedTaskRank);
 	}
 
 	function startTaskSelection(): void {
@@ -195,53 +199,22 @@
 				</span>
 			{/if}
 		</div>
-		<div class="no-date-section">
-			<h1>No Date Assigned</h1>
-			<InfiniteScrollContainer hasMore={undatedTaskStore.hasMore} disabled={dragging} loadMore={loadMoreUndatedTasks}>
-				<div
-					class="task-item-drop-zone"
-					aria-label="Tasks without a date"
-					use:dndzone={{
-						items: undatedTaskDragItems,
-						dragDisabled: selectionEnabled,
-						dropTargetStyle: { outline: 'none' }
-					}}
-					onconsider={handleConsider}
-					onfinalize={handleFinalize}
-				>
-					{#each undatedTaskDragItems as taskDragItem (getTaskDragItemKey(taskDragItem))}
-						<Task
-							task={taskDragItem}
-							actions={getTaskActions(taskDragItem)}
-							isShadowItem={Boolean(taskDragItem[isShadowTask])}
-							{selectionEnabled}
-							selected={selectedTaskIds.includes(taskDragItem.id)}
-							onSelectedChange={updateTaskSelection}
-						/>
-					{/each}
-				</div>
-			</InfiniteScrollContainer>
-		</div>
 	</div>
-	<div class="today-section">
-		<h1>Today</h1>
-		<InfiniteScrollContainer
-			hasMore={datedUntrashedOpenTaskStore.todayTasksHasMore}
-			disabled={dragging}
-			loadMore={loadMoreDatedUntrashedOpenTodayTasks}
-		>
+	<div class="no-date-section">
+		<h1>No Date Assigned</h1>
+		<InfiniteScrollContainer hasMore={undatedTaskStore.hasMore} disabled={dragging} loadMore={loadMoreUndatedTasks}>
 			<div
 				class="task-item-drop-zone"
-				aria-label="Tasks dated Today"
+				aria-label="Tasks without a date"
 				use:dndzone={{
-					items: todayTaskDragItems,
+					items: undatedTaskDragItems,
 					dragDisabled: selectionEnabled,
 					dropTargetStyle: { outline: 'none' }
 				}}
-				onconsider={(event) => handleConsider(event, todayDateKey)}
-				onfinalize={(event) => handleFinalize(event, todayDateKey)}
+				onconsider={handleConsider}
+				onfinalize={handleFinalize}
 			>
-				{#each todayTaskDragItems as taskDragItem (getTaskDragItemKey(taskDragItem))}
+				{#each undatedTaskDragItems as taskDragItem (getTaskDragItemKey(taskDragItem))}
 					<Task
 						task={taskDragItem}
 						actions={getTaskActions(taskDragItem)}
@@ -257,9 +230,9 @@
 	<div class="date-section">
 		<h1>Date Assigned</h1>
 		<InfiniteScrollContainer
-			hasMore={datedUntrashedOpenTaskStore.nonTodayTasksHasMore}
+			hasMore={datedUntrashedOpenTaskStore.allTasksHasMore}
 			disabled={dragging}
-			loadMore={loadMoreDatedUntrashedOpenNonTodayTasks}
+			loadMore={loadMoreDatedUntrashedOpenTasks}
 		>
 			<div class="date-groups">
 				{#each Object.entries(dateKeyToDatedTaskDragItemsRecord) as [groupKey, taskDragItems] (groupKey)}
@@ -328,12 +301,10 @@
 		}
 
 		.left-column-container {
+			grid-column: 1;
 			display: flex;
 			flex-direction: column;
-			height: 100%;
 			min-height: 0;
-			flex: 1;
-			gap: 1rem;
 
 			.controls-section {
 				display: flex;
@@ -355,22 +326,23 @@
 					}
 				}
 			}
+		}
 
-			.no-date-section {
-				display: flex;
-				flex-direction: column;
-				width: 100%;
-				flex: 1;
-				min-height: 0;
-				box-sizing: border-box;
-				padding: 0.75rem;
-				border: 1px solid var(--border);
-				border-radius: 0.75rem;
-				gap: 0.75rem;
-			}
+		.no-date-section {
+			grid-column: 2;
+			display: flex;
+			flex-direction: column;
+			width: 100%;
+			min-height: 0;
+			box-sizing: border-box;
+			padding: 0.75rem;
+			border: 1px solid var(--border);
+			border-radius: 0.75rem;
+			gap: 0.75rem;
 		}
 
 		.date-section {
+			grid-column: 3;
 			display: flex;
 			flex-direction: column;
 			height: 100%;
@@ -400,24 +372,6 @@
 						flex: 1;
 					}
 				}
-			}
-		}
-
-		.today-section {
-			display: flex;
-			flex-direction: column;
-			height: 100%;
-			min-height: 0;
-			flex: 1;
-			box-sizing: border-box;
-			padding: 0.75rem;
-			border: 1px solid var(--border);
-			border-radius: 0.75rem;
-			gap: 0.75rem;
-
-			.task-item-drop-zone {
-				flex: 1;
-				min-height: 0;
 			}
 		}
 	}

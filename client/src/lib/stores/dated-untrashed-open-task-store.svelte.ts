@@ -1,52 +1,26 @@
 import type { DatedUntrashedOpenTaskResponse } from '$lib/types/responses/dated-untrashed-open-task-response';
+import { unionAndSort } from '$lib/utils/tasks';
 import { getLocalTimeZone, today } from '@internationalized/date';
 
-let datedUntrashedOpenTodayTasks: DatedUntrashedOpenTaskResponse[] = $state<DatedUntrashedOpenTaskResponse[]>([]);
-let datedUntrashedOpenNonTodayTasks: DatedUntrashedOpenTaskResponse[] = $state<DatedUntrashedOpenTaskResponse[]>([]);
+let todayTasks: DatedUntrashedOpenTaskResponse[] = $state<DatedUntrashedOpenTaskResponse[]>([]);
+let allTasks: DatedUntrashedOpenTaskResponse[] = $state<DatedUntrashedOpenTaskResponse[]>([]);
 let todayTasksHasMore = $state(false);
-let nonTodayTasksHasMore = $state(false);
+let allTasksHasMore = $state(false);
+
 
 function addOrUpdateTasks(tasks: DatedUntrashedOpenTaskResponse[]): void {
-	const taskIds = new Set(tasks.map((task) => task.id));
 	const currentDate = today(getLocalTimeZone());
-	const todayTasks = tasks.filter((task) => task.date.compare(currentDate) === 0);
-	const nonTodayTasks = tasks.filter((task) => task.date.compare(currentDate) !== 0);
+	const ids = new Set(tasks.map((task) => task.id));
 
-	datedUntrashedOpenTodayTasks = [...datedUntrashedOpenTodayTasks.filter((task) => !taskIds.has(task.id)), ...todayTasks].sort(
-		compareTasksByDateAndRank
-	);
-	datedUntrashedOpenNonTodayTasks = [
-		...datedUntrashedOpenNonTodayTasks.filter((task) => !taskIds.has(task.id)),
-		...nonTodayTasks
-	].sort(compareTasksByDateAndRank);
+	allTasks = unionAndSort(allTasks, tasks, { type: 'dateAscending' });
+
+	const todayTasksWithoutChangedTasks = todayTasks.filter((task) => !ids.has(task.id));
+	const newTodayTasks = tasks.filter((task) => task.date.compare(currentDate) === 0);
+	todayTasks = unionAndSort(todayTasksWithoutChangedTasks, newTodayTasks, { type: 'dateAscending' });
 }
 
 function addOrUpdateTask(task: DatedUntrashedOpenTaskResponse): void {
 	addOrUpdateTasks([task]);
-}
-
-function addTodayPage(tasks: DatedUntrashedOpenTaskResponse[], pageHasMore: boolean): void {
-	const taskIds = tasks.map((task) => task.id);
-	removeTasks(taskIds);
-	datedUntrashedOpenTodayTasks = [...datedUntrashedOpenTodayTasks, ...tasks].sort(compareTasksByDateAndRank);
-	todayTasksHasMore = pageHasMore;
-}
-
-function clearTodayPages(): void {
-	datedUntrashedOpenTodayTasks = [];
-	todayTasksHasMore = false;
-}
-
-function addNonTodayPage(tasks: DatedUntrashedOpenTaskResponse[], pageHasMore: boolean): void {
-	const taskIds = tasks.map((task) => task.id);
-	removeTasks(taskIds);
-	datedUntrashedOpenNonTodayTasks = [...datedUntrashedOpenNonTodayTasks, ...tasks].sort(compareTasksByDateAndRank);
-	nonTodayTasksHasMore = pageHasMore;
-}
-
-function clearNonTodayPages(): void {
-	datedUntrashedOpenNonTodayTasks = [];
-	nonTodayTasksHasMore = false;
 }
 
 function removeTask(id: number): void {
@@ -55,46 +29,58 @@ function removeTask(id: number): void {
 
 function removeTasks(ids: number[]): void {
 	const taskIds = new Set(ids);
-	datedUntrashedOpenTodayTasks = datedUntrashedOpenTodayTasks.filter((task) => !taskIds.has(task.id));
-	datedUntrashedOpenNonTodayTasks = datedUntrashedOpenNonTodayTasks.filter((task) => !taskIds.has(task.id));
+	todayTasks = todayTasks.filter((task) => !taskIds.has(task.id));
+	allTasks = allTasks.filter((task) => !taskIds.has(task.id));
 }
 
-function compareTasksByDateAndRank(first: DatedUntrashedOpenTaskResponse, second: DatedUntrashedOpenTaskResponse): number {
-	const dateComparison = first.date.compare(second.date);
-	if (dateComparison !== 0) return dateComparison;
-	return first.rank < second.rank ? -1 : first.rank > second.rank ? 1 : 0;
+function addTodayTasksPage(tasks: DatedUntrashedOpenTaskResponse[], pageHasMore: boolean): void {
+	todayTasks = unionAndSort(todayTasks, tasks, { type: 'dateAscending' });
+	todayTasksHasMore = pageHasMore;
+}
+
+function addAllTasksPage(tasks: DatedUntrashedOpenTaskResponse[], pageHasMore: boolean): void {
+	allTasks = unionAndSort(allTasks, tasks, { type: 'dateAscending' });
+	allTasksHasMore = pageHasMore;
+}
+
+function clearTodayTasksPages(): void {
+	todayTasks = [];
+	todayTasksHasMore = false;
+}
+
+function clearAllTasksPages(): void {
+	allTasks = [];
+	allTasksHasMore = false;
 }
 
 function reset(): void {
-	datedUntrashedOpenTodayTasks = [];
-	datedUntrashedOpenNonTodayTasks = [];
+	todayTasks = [];
+	allTasks = [];
 	todayTasksHasMore = false;
-	nonTodayTasksHasMore = false;
+	allTasksHasMore = false;
 }
 
+
 export const datedUntrashedOpenTaskStore = {
-	get datedUntrashedOpenTasks(): DatedUntrashedOpenTaskResponse[] {
-		return [...datedUntrashedOpenTodayTasks, ...datedUntrashedOpenNonTodayTasks].sort(compareTasksByDateAndRank);
+	get allTasks(): DatedUntrashedOpenTaskResponse[] {
+		return allTasks;
 	},
-	get datedUntrashedOpenTodayTasks(): DatedUntrashedOpenTaskResponse[] {
-		return datedUntrashedOpenTodayTasks;
-	},
-	get datedUntrashedOpenNonTodayTasks(): DatedUntrashedOpenTaskResponse[] {
-		return datedUntrashedOpenNonTodayTasks;
+	get todayTasks(): DatedUntrashedOpenTaskResponse[] {
+		return todayTasks;
 	},
 	get todayTasksHasMore(): boolean {
 		return todayTasksHasMore;
 	},
-	get nonTodayTasksHasMore(): boolean {
-		return nonTodayTasksHasMore;
+	get allTasksHasMore(): boolean {
+		return allTasksHasMore;
 	},
 	addOrUpdateTasks,
 	addOrUpdateTask,
-	addTodayPage,
-	clearTodayPages,
-	addNonTodayPage,
-	clearNonTodayPages,
 	removeTask,
 	removeTasks,
+	addTodayTasksPage,
+	addAllTasksPage,
+	clearTodayTasksPages,
+	clearAllTasksPages,
 	reset
 };

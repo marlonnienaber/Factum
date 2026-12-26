@@ -50,7 +50,7 @@
 	});
 
 	function createDateKeyToUntrashedTaskDragItemsRecord(): Record<string, TaskDragItem[]> {
-		const dateKeyToDatedUntrashedDoneTasksMap = Map.groupBy(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks, (task) =>
+		const dateKeyToDatedUntrashedDoneTasksMap = Map.groupBy(datedUntrashedDoneTaskStore.allTasks, (task) =>
 			task.date.toString()
 		);
 		return Object.fromEntries(dateKeyToDatedUntrashedDoneTasksMap);
@@ -67,7 +67,7 @@
 
 		const taskDragItemId = Number(event.detail.info.id);
 		const wasTaskDragItemDroppedIntoZone = event.detail.info.trigger === TRIGGERS.DROPPED_INTO_ZONE;
-		const completedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find((task) => task.id === taskDragItemId);
+		const completedTask = datedUntrashedDoneTaskStore.allTasks.find((task) => task.id === taskDragItemId);
 		const trashedTask = trashedTaskStore.trashedTasks.find((task) => task.id === taskDragItemId);
 		const task = completedTask ?? trashedTask;
 		if (wasTaskDragItemDroppedIntoZone && task !== undefined) {
@@ -100,7 +100,7 @@
 	}
 
 	function loadMoreDatedUntrashedDoneTasks(): Promise<void> | undefined {
-		const lastLoadedTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.at(-1);
+		const lastLoadedTask = datedUntrashedDoneTaskStore.allTasks.at(-1);
 		if (lastLoadedTask !== undefined) {
 			const cursor = { date: lastLoadedTask.date, rank: lastLoadedTask.rank };
 			const selectedCategoryIds = getSelectedCategoryIds();
@@ -120,7 +120,7 @@
 		unselectedCategoryIds = nextUnselectedCategoryIds;
 		const selectedCategoryIds = getSelectedCategoryIds();
 		if (selectedCategoryIds.length === 0) {
-			datedUntrashedDoneTaskStore.reset();
+			datedUntrashedDoneTaskStore.clearAllTasksPages();
 			trashedTaskStore.clearPages();
 		} else {
 			void taskService.fetchDatedUntrashedDoneTasks(undefined, selectedCategoryIds, startDate, endDate);
@@ -133,7 +133,7 @@
 		endDate = nextEndDate;
 		const selectedCategoryIds = getSelectedCategoryIds();
 		if (selectedCategoryIds.length === 0) {
-			datedUntrashedDoneTaskStore.reset();
+			datedUntrashedDoneTaskStore.clearAllTasksPages();
 			trashedTaskStore.clearPages();
 		} else {
 			void taskService.fetchDatedUntrashedDoneTasks(undefined, selectedCategoryIds, startDate, endDate);
@@ -153,7 +153,7 @@
 	}
 
 	function getTaskActions(task: DatedUntrashedDoneTaskResponse | TrashedTaskResponse) {
-		const untrashedDoneTask = datedUntrashedDoneTaskStore.datedUntrashedDoneTasks.find(
+		const untrashedDoneTask = datedUntrashedDoneTaskStore.allTasks.find(
 			(untrashedTask) => untrashedTask.id === task.id
 		);
 		const editAction = { label: 'Edit', icon: PencilSparkles, onclick: () => openEditTaskDialog(task) };
@@ -281,7 +281,7 @@
 	<section class="completed-tasks-section">
 		<h1>Completed</h1>
 		<InfiniteScrollContainer
-			hasMore={datedUntrashedDoneTaskStore.hasMore}
+			hasMore={datedUntrashedDoneTaskStore.allTasksHasMore}
 			disabled={dragging}
 			loadMore={loadMoreDatedUntrashedDoneTasks}
 		>

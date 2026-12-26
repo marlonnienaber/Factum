@@ -156,8 +156,8 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenTodayTasksHandler(taskStore)),
 	)
 	api.GET(
-		"/tasks/dated-untrashed-open-non-today",
-		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenNonTodayTasksHandler(taskStore)),
+		"/tasks/dated-untrashed-open",
+		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenTasksHandler(taskStore)),
 	)
 	api.GET(
 		"/tasks/trashed",

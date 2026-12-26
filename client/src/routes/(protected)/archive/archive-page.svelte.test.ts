@@ -82,7 +82,7 @@ describe('archive page tests', () => {
 					expectTaskNotToBePresent(completedColumn, task.title);
 					expectTaskToBePresent(trashedTaskList, task.title, task.description, category.title);
 				}
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toHaveLength(3);
+				expect(datedUntrashedDoneTaskStore.allTasks).toHaveLength(3);
 				expect(trashedTaskStore.trashedTasks).toHaveLength(6);
 				expect(page.getByRole('button', { name: 'Select Tasks' })).toBeInTheDocument();
 			});
@@ -112,8 +112,8 @@ describe('archive page tests', () => {
 				expectRequestContentType(fetchMock, 'application/json');
 				const completedColumn = getTaskColumn(page, 'Completed');
 				for (const task of tasks) expectTaskNotToBePresent(completedColumn, task.title);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toHaveLength(3);
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTasks).toHaveLength(3);
+				expect(datedUntrashedDoneTaskStore.allTasks).toHaveLength(3);
+				expect(datedUntrashedOpenTaskStore.allTasks).toHaveLength(3);
 				expect(page.getByRole('button', { name: 'Select Tasks' })).toBeInTheDocument();
 			});
 
@@ -231,7 +231,7 @@ describe('archive page tests', () => {
 				expectRequestCredentialsMode(fetchMock, 'same-origin');
 				expectRequestBody(fetchMock, requestBody);
 				expectRequestContentType(fetchMock, 'application/json');
-				expect(datedUntrashedOpenTaskStore.datedUntrashedOpenTodayTasks).toContainEqual({
+				expect(datedUntrashedOpenTaskStore.todayTasks).toContainEqual({
 					id: clonedTaskId,
 					categoryId: task.categoryId,
 					title: task.title,
@@ -534,7 +534,7 @@ describe('archive page tests', () => {
 				expectRequestMethod(fetchMock, 'GET', 1);
 				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
 				expectRequestBody(fetchMock, undefined, 1);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toEqual(completedTasks);
+				expect(datedUntrashedDoneTaskStore.allTasks).toEqual(completedTasks);
 				expect(trashedTaskStore.trashedTasks).toEqual(trashedTasks);
 			});
 
@@ -556,7 +556,7 @@ describe('archive page tests', () => {
 				expectRequestMethod(fetchMock, 'GET', 1);
 				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
 				expectRequestBody(fetchMock, undefined, 1);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toEqual(completedTasks);
+				expect(datedUntrashedDoneTaskStore.allTasks).toEqual(completedTasks);
 				expect(trashedTaskStore.trashedTasks).toEqual(trashedTasks);
 			});
 
@@ -578,7 +578,7 @@ describe('archive page tests', () => {
 				expectRequestMethod(fetchMock, 'GET', 1);
 				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
 				expectRequestBody(fetchMock, undefined, 1);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toEqual(completedTasks);
+				expect(datedUntrashedDoneTaskStore.allTasks).toEqual(completedTasks);
 				expect(trashedTaskStore.trashedTasks).toEqual(trashedTasks);
 			});
 
@@ -604,7 +604,7 @@ describe('archive page tests', () => {
 				expectRequestMethod(fetchMock, 'GET', 1);
 				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
 				expectRequestBody(fetchMock, undefined, 1);
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toEqual(completedTasks);
+				expect(datedUntrashedDoneTaskStore.allTasks).toEqual(completedTasks);
 				expect(trashedTaskStore.trashedTasks).toEqual(trashedTasks);
 			});
 		});
@@ -1097,7 +1097,7 @@ describe('archive page tests', () => {
 
 	describe('has more tasks scenario', () => {
 		beforeEach(() => {
-			datedUntrashedDoneTaskStore.addPage(
+			datedUntrashedDoneTaskStore.addAllTasksPage(
 				[...testData.pastCompletedPartition.tasks, ...testData.futureCompletedPartition.tasks],
 				true
 			);
@@ -1138,8 +1138,8 @@ describe('archive page tests', () => {
 
 				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
 
-				await waitFor(() => expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual(nextTask));
-				expect(datedUntrashedDoneTaskStore.hasMore).toBe(false);
+				await waitFor(() => expect(datedUntrashedDoneTaskStore.allTasks).toContainEqual(nextTask));
+				expect(datedUntrashedDoneTaskStore.allTasksHasMore).toBe(false);
 				const taskList = page.getByLabelText(`Completed tasks dated ${testData.pastCompletedPartitionLabel}`);
 				expectTaskToBePresent(taskList, nextTask.title, nextTask.description, workCategory.title);
 				expect(completedColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
@@ -1192,8 +1192,8 @@ describe('archive page tests', () => {
 
 				resolveFetch(getResponse({ tasks: [nextTaskResponse], hasMore: false }));
 
-				await waitFor(() => expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toContainEqual(nextTask));
-				expect(datedUntrashedDoneTaskStore.hasMore).toBe(false);
+				await waitFor(() => expect(datedUntrashedDoneTaskStore.allTasks).toContainEqual(nextTask));
+				expect(datedUntrashedDoneTaskStore.allTasksHasMore).toBe(false);
 				expect(completedColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
 			});
 
@@ -1206,7 +1206,7 @@ describe('archive page tests', () => {
 					rank: generateKeyBetween(testData.trashedPartition.datedDoneTask.rank, undefined)
 				};
 				const nextTask: TrashedTaskResponse = nextTaskResponse;
-				const existingCompletedTasks = [...datedUntrashedDoneTaskStore.datedUntrashedDoneTasks];
+				const existingCompletedTasks = [...datedUntrashedDoneTaskStore.allTasks];
 				const resolveFetch = mockPendingFetch(fetchMock);
 
 				const page = render(Page);
@@ -1229,7 +1229,7 @@ describe('archive page tests', () => {
 				expect(trashedTaskStore.hasMore).toBe(false);
 				expectTaskToBePresent(trashedColumn, nextTask.title, nextTask.description, personalCategory.title);
 				expect(trashedColumn.querySelector('.loading-sentinel')).not.toBeInTheDocument();
-				expect(datedUntrashedDoneTaskStore.datedUntrashedDoneTasks).toEqual(existingCompletedTasks);
+				expect(datedUntrashedDoneTaskStore.allTasks).toEqual(existingCompletedTasks);
 			});
 
 			it('loads more trashed tasks with applied filters', async () => {
