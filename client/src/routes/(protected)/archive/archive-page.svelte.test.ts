@@ -440,6 +440,34 @@ describe('archive page tests', () => {
 				expectTaskNotToBePresent(trashedTaskList, task.title);
 				expect(trashedTaskStore.trashedTasksExist).toBe(true);
 			});
+
+			it('deletes task', async () => {
+				const task = testData.trashedPartition.datedDoneTask;
+
+				fetchMock
+					.mockResolvedValueOnce(new Response(null, { status: 204 }))
+					.mockResolvedValueOnce(getResponse({ trashedTasksExist: true }));
+
+				const page = render(Page);
+				const moreOptionsButton = page.getByRole('button', { name: `More options for "${task.title}"` });
+				await fireEvent.click(moreOptionsButton);
+				const deleteButton = await page.findByRole('button', { name: 'Delete' });
+				await userEvent.click(deleteButton);
+
+				await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+				expectRequestUrl(fetchMock, `/api/tasks/${task.id}`);
+				expectRequestMethod(fetchMock, 'DELETE');
+				expectRequestCredentialsMode(fetchMock, 'same-origin');
+				expectRequestBody(fetchMock, undefined);
+				expectRequestUrl(fetchMock, '/api/tasks/trashed/exists', 1);
+				expectRequestMethod(fetchMock, 'GET', 1);
+				expectRequestCredentialsMode(fetchMock, 'same-origin', 1);
+				expectRequestBody(fetchMock, undefined, 1);
+				const trashedTaskList = page.getByLabelText('Trashed tasks');
+				expectTaskNotToBePresent(trashedTaskList, task.title);
+				expect(trashedTaskStore.trashedTasks).not.toContainEqual(task);
+				expect(trashedTaskStore.trashedTasksExist).toBe(true);
+			});
 		});
 
 		describe('empty trash', () => {

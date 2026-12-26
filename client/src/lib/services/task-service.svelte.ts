@@ -571,6 +571,17 @@ async function restoreTask(id: number): Promise<void> {
 	}
 }
 
+async function deleteTrashedTask(id: number): Promise<void> {
+	const task = trashedTaskStore.trashedTasks.find((task) => task.id === id);
+	if (!task) return;
+
+	const networkCall = await jsonDeleteWithoutBodyWithoutResponse(`/api/tasks/${id}`);
+	if (networkCall.status !== 'success') return;
+
+	await fetchTrashedTasksExist();
+	trashedTaskStore.removeTask(id);
+}
+
 async function deleteTrashedTasks(): Promise<void> {
 	if (!trashedTaskStore.trashedTasksExist) return;
 	const networkCall = await jsonDeleteWithoutBodyWithoutResponse('/api/tasks/trashed');
@@ -689,6 +700,7 @@ export const taskService = {
 	trashTask,
 	trashTasks,
 	restoreTask,
+	deleteTrashedTask,
 	deleteTrashedTasks,
 	dragAndDropTask
 };

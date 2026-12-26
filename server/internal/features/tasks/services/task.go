@@ -24,6 +24,7 @@ var (
 	ErrTaskAlreadyRestored                           = errors.New("task is already restored")
 	ErrTaskAlreadyCompleted                          = errors.New("task is already completed")
 	ErrTaskAlreadyOpen                               = errors.New("task is already open")
+	ErrTaskNotTrashed                                = errors.New("task is not trashed")
 )
 
 const maximumTaskCountPerUser = 1_000
@@ -314,6 +315,33 @@ func (service *TaskService) RestoreTask(ctx context.Context, userId int64, taskI
 	}
 
 	return response, nil
+}
+
+func (service *TaskService) DeleteTrashedTask(ctx context.Context, userId int64, taskId int64) error {
+	errorTraceMessage := "deleting trashed task failed"
+
+	err := shared.ExecuteAsSerializableTransactionWithoutResult(ctx, service.db, func(transaction *sqlx.Tx) error {
+		task, err := service.taskStore.GetTaskByIdForUser(ctx, transaction, taskId, userId)
+		if err != nil {
+			return err
+		}
+		if !task.Trashed {
+			return ErrTaskNotTrashed
+		}
+
+		return service.taskStore.DeleteTrashedTask(ctx, transaction, userId, taskId)
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, stores.ErrTaskNotFound),
+			errors.Is(err, ErrTaskNotTrashed):
+			return err
+		default:
+			return fmt.Errorf("%s: %w", errorTraceMessage, err)
+		}
+	}
+
+	return nil
 }
 
 func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, taskId int64) (*transport.ToggleTaskDoneResponse, error) {

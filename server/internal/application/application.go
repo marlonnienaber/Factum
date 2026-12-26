@@ -131,6 +131,10 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 		"/tasks/trashed",
 		shared.RequireAuth(tasksHandlers.NewDeleteTrashedTasksHandler(taskStore)),
 	)
+	api.DELETE(
+		"/tasks/:id",
+		shared.RequireAuth(tasksHandlers.NewDeleteTaskHandler(taskService)),
+	)
 	api.GET(
 		"/tasks/trashed/exists",
 		shared.RequireAuth(tasksHandlers.NewGetTrashedTasksExistHandler(taskStore)),

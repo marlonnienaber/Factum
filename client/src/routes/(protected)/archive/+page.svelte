@@ -17,7 +17,7 @@
 	import type { DatedUntrashedDoneTaskResponse } from '$lib/types/responses/dated-untrashed-done-task-response';
 	import type { TrashedTaskResponse } from '$lib/types/responses/trashed-task-response';
 	import type { TaskDragAndDropRequest } from '$lib/types/requests/task-drag-and-drop-request';
-	import { Dna, Ghost, Info, MousePointer2, PencilSparkles, Square, Trash2, TrashOff, XCircle } from '@lucide/svelte';
+	import { DatabaseX, Dna, Ghost, Info, MousePointer2, PencilSparkles, Square, Trash2, TrashOff, XCircle } from '@lucide/svelte';
 	import { dndzone, SHADOW_ITEM_MARKER_PROPERTY_NAME as isShadowTask, TRIGGERS, type DndEvent } from 'svelte-dnd-action';
 
 	type TaskDragItem = (DatedUntrashedDoneTaskResponse | TrashedTaskResponse) & {
@@ -175,6 +175,12 @@
 					icon: TrashOff,
 					variant: 'success' as const,
 					onclick: () => taskService.restoreTask(task.id)
+				},
+				{
+					label: 'Delete',
+					icon: DatabaseX,
+					variant: 'danger' as const,
+					onclick: () => taskService.deleteTrashedTask(task.id)
 				}
 			];
 		}
