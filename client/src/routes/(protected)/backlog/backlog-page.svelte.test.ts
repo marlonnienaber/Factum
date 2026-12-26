@@ -355,6 +355,14 @@ describe('backlog page tests', () => {
 				expectRequestContentType(fetchMock, 'application/json');
 				const tasksWithoutDateList = page.getByLabelText('Tasks without a date');
 				expectTaskToBePresent(tasksWithoutDateList, newTitle, newDescription, personalCategory.title);
+				expect(undatedTaskStore.undatedTasks).toContainEqual({
+					id: task.id,
+					categoryId: personalCategory.id,
+					title: newTitle,
+					description: newDescription,
+					rank: task.rank,
+					done: false
+				});
 			});
 
 			it('successfully edits a task with a date', async () => {
@@ -400,6 +408,15 @@ describe('backlog page tests', () => {
 				expectRequestContentType(fetchMock, 'application/json');
 				const datedTaskList = page.getByLabelText(`Tasks dated ${testData.pastDatedPartitionLabel}`);
 				expectTaskToBePresent(datedTaskList, newTitle, newDescription, personalCategory.title);
+				expect(datedUntrashedOpenTaskStore.allTasks).toContainEqual({
+					id: task.id,
+					categoryId: personalCategory.id,
+					title: newTitle,
+					description: newDescription,
+					date: taskDate,
+					rank: task.rank,
+					done: false
+				});
 			});
 		});
 
@@ -1095,6 +1112,41 @@ describe('backlog page tests', () => {
 					expect(
 						within(sourceTaskList).queryByRole('listitem', { name: testData.pastDatedPartition.thirdTask.title })
 					).not.toBeInTheDocument();
+				});
+
+				it('offers the today action for a task moved to the no-date partition', async () => {
+					const task = testData.pastDatedPartition.thirdTask;
+					const movedTaskRank = generateKeyBetween(testData.noDatePartition.thirdTask.rank, undefined);
+					const response = getResponse({ rank: movedTaskRank });
+					fetchMock.mockResolvedValue(response);
+
+					const page = render(Page);
+					const destinationTaskList = page.getByLabelText('Tasks without a date');
+					const reorderedTasks = [...testData.noDatePartition.tasks, task];
+					await dropTask(destinationTaskList, reorderedTasks, task.id);
+
+					await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+					const requestBody = JSON.stringify({
+						done: false,
+						trashed: false,
+						previousTaskId: testData.noDatePartition.thirdTask.id
+					});
+					expectRequestUrl(fetchMock, `/api/tasks/${task.id}/drag-and-drop`);
+					expectRequestMethod(fetchMock, 'PATCH');
+					expectRequestCredentialsMode(fetchMock, 'same-origin');
+					expectRequestBody(fetchMock, requestBody);
+					expectRequestContentType(fetchMock, 'application/json');
+					expect(undatedTaskStore.undatedTasks).toContainEqual({
+						id: task.id,
+						categoryId: task.categoryId,
+						title: task.title,
+						description: task.description,
+						rank: movedTaskRank,
+						done: false
+					});
+					const moreOptionsButton = page.getByRole('button', { name: `More options for "${task.title}"` });
+					await fireEvent.click(moreOptionsButton);
+					expect(await page.findByRole('button', { name: 'Today' })).toBeInTheDocument();
 				});
 			});
 		});

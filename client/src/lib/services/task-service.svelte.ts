@@ -217,13 +217,23 @@ async function createTask(request: CreateTaskRequest): Promise<void> {
 
 	if (request.date !== undefined) {
 		datedUntrashedOpenTaskStore.addOrUpdateTask({
-			...request,
-			...networkCall.result,
+			id: networkCall.result.id,
+			categoryId: request.categoryId,
+			title: request.title,
+			description: request.description,
 			date: request.date,
+			rank: networkCall.result.rank,
 			done: false
 		});
 	} else {
-		undatedTaskStore.addOrUpdateTask({ ...request, ...networkCall.result, done: false });
+		undatedTaskStore.addOrUpdateTask({
+			id: networkCall.result.id,
+			categoryId: request.categoryId,
+			title: request.title,
+			description: request.description,
+			rank: networkCall.result.rank,
+			done: false
+		});
 	}
 }
 
@@ -254,13 +264,44 @@ async function updateTask(request: UpdateTaskRequest): Promise<void> {
 	datedUntrashedDoneTaskStore.removeTask(request.id);
 	trashedTaskStore.removeTask(request.id);
 	if (updatedTask.trashed) {
-		trashedTaskStore.addOrUpdateTask(updatedTask);
+		trashedTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			date: updatedTask.date,
+			done: updatedTask.done,
+			rank: updatedTask.rank
+		});
 	} else if (updatedTask.done && updatedTask.date !== undefined) {
-		datedUntrashedDoneTaskStore.addOrUpdateTask({ ...updatedTask, date: updatedTask.date, done: true });
+		datedUntrashedDoneTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			date: updatedTask.date,
+			rank: updatedTask.rank,
+			done: true
+		});
 	} else if (updatedTask.date !== undefined) {
-		datedUntrashedOpenTaskStore.addOrUpdateTask({ ...updatedTask, date: updatedTask.date, done: false });
+		datedUntrashedOpenTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			date: updatedTask.date,
+			rank: updatedTask.rank,
+			done: false
+		});
 	} else {
-		undatedTaskStore.addOrUpdateTask({ ...updatedTask, done: false });
+		undatedTaskStore.addOrUpdateTask({
+			id: updatedTask.id,
+			categoryId: updatedTask.categoryId,
+			title: updatedTask.title,
+			description: updatedTask.description,
+			rank: updatedTask.rank,
+			done: false
+		});
 	}
 }
 
@@ -292,9 +333,13 @@ async function toggleTaskDone(id: number): Promise<void> {
 
 	if (trashedTask !== undefined) {
 		trashedTaskStore.addOrUpdateTask({
-			...trashedTask,
+			id: trashedTask.id,
+			categoryId: trashedTask.categoryId,
+			title: trashedTask.title,
+			description: trashedTask.description,
 			date: networkCall.result.date,
-			done: !trashedTask.done
+			done: !trashedTask.done,
+			rank: trashedTask.rank
 		});
 		return;
 	}
@@ -308,21 +353,25 @@ async function toggleTaskDone(id: number): Promise<void> {
 	datedUntrashedOpenTaskStore.removeTask(id);
 	datedUntrashedDoneTaskStore.removeTask(id);
 	if (datedDoneTask !== undefined) {
-		const openedTask = {
-			...datedDoneTask,
+		datedUntrashedOpenTaskStore.addOrUpdateTask({
+			id: datedDoneTask.id,
+			categoryId: datedDoneTask.categoryId,
+			title: datedDoneTask.title,
+			description: datedDoneTask.description,
 			date: networkCall.result.date,
 			rank: networkCall.result.rank,
-			done: false as const
-		};
-		datedUntrashedOpenTaskStore.addOrUpdateTask(openedTask);
+			done: false
+		});
 	} else {
-		const completedTask = {
-			...task,
+		datedUntrashedDoneTaskStore.addOrUpdateTask({
+			id: task.id,
+			categoryId: task.categoryId,
+			title: task.title,
+			description: task.description,
 			date: networkCall.result.date,
 			rank: networkCall.result.rank,
-			done: true as const
-		};
-		datedUntrashedDoneTaskStore.addOrUpdateTask(completedTask);
+			done: true
+		});
 	}
 }
 
@@ -350,7 +399,15 @@ async function completeTasks(taskIds: number[]): Promise<boolean> {
 		.map((completedTask) => {
 			const task = tasks.find((task) => task.id === completedTask.id);
 			if (task === undefined) return undefined;
-			return { ...task, date: completedTask.date, rank: completedTask.rank, done: true as const };
+			return {
+				id: task.id,
+				categoryId: task.categoryId,
+				title: task.title,
+				description: task.description,
+				date: completedTask.date,
+				rank: completedTask.rank,
+				done: true as const
+			};
 		})
 		.filter((task) => task !== undefined);
 	if (completedTasks.length !== taskIds.length) return false;
@@ -393,7 +450,15 @@ async function openTasks(taskIds: number[]): Promise<boolean> {
 		.map((openedTask) => {
 			const task = tasks.find((task) => task.id === openedTask.id);
 			if (task === undefined) return undefined;
-			return { ...task, rank: openedTask.rank, done: false as const };
+			return {
+				id: task.id,
+				categoryId: task.categoryId,
+				title: task.title,
+				description: task.description,
+				date: task.date,
+				rank: openedTask.rank,
+				done: false as const
+			};
 		})
 		.filter((task) => task !== undefined);
 	if (openedTasks.length !== taskIds.length) return false;
@@ -595,48 +660,77 @@ async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Pro
 
 	if (request.trashed && completedTask !== undefined) {
 		datedUntrashedDoneTaskStore.removeTask(id);
-		trashedTaskStore.addOrUpdateTask({ ...completedTask, rank: networkCall.result.rank });
+		trashedTaskStore.addOrUpdateTask({
+			id: completedTask.id,
+			categoryId: completedTask.categoryId,
+			title: completedTask.title,
+			description: completedTask.description,
+			date: completedTask.date,
+			done: true,
+			rank: networkCall.result.rank
+		});
 		return;
 	}
 	if (request.trashed && trashedTask !== undefined) {
-		trashedTaskStore.addOrUpdateTask({ ...trashedTask, rank: networkCall.result.rank });
+		trashedTaskStore.addOrUpdateTask({
+			id: trashedTask.id,
+			categoryId: trashedTask.categoryId,
+			title: trashedTask.title,
+			description: trashedTask.description,
+			date: trashedTask.date,
+			done: trashedTask.done,
+			rank: networkCall.result.rank
+		});
 		return;
 	}
 	if (!request.trashed && trashedTask !== undefined && request.date !== undefined) {
 		trashedTaskStore.removeTask(id);
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
-			...trashedTask,
+			id: trashedTask.id,
+			categoryId: trashedTask.categoryId,
+			title: trashedTask.title,
+			description: trashedTask.description,
 			date: request.date,
-			done: true,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: true
 		});
 		return;
 	}
 	if (!request.trashed && request.done && datedTask !== undefined && request.date !== undefined) {
 		datedUntrashedOpenTaskStore.removeTask(id);
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
-			...datedTask,
+			id: datedTask.id,
+			categoryId: datedTask.categoryId,
+			title: datedTask.title,
+			description: datedTask.description,
 			date: request.date,
-			done: true,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: true
 		});
 		return;
 	}
 	if (!request.trashed && !request.done && completedTask !== undefined && request.date !== undefined) {
 		datedUntrashedDoneTaskStore.removeTask(id);
 		datedUntrashedOpenTaskStore.addOrUpdateTask({
-			...completedTask,
+			id: completedTask.id,
+			categoryId: completedTask.categoryId,
+			title: completedTask.title,
+			description: completedTask.description,
 			date: request.date,
-			done: false,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: false
 		});
 		return;
 	}
 	if (completedTask !== undefined && request.date !== undefined) {
 		datedUntrashedDoneTaskStore.addOrUpdateTask({
-			...completedTask,
+			id: completedTask.id,
+			categoryId: completedTask.categoryId,
+			title: completedTask.title,
+			description: completedTask.description,
 			date: request.date,
-			rank: networkCall.result.rank
+			rank: networkCall.result.rank,
+			done: true
 		});
 		return;
 	}
@@ -647,13 +741,23 @@ async function dragAndDropTask(id: number, request: TaskDragAndDropRequest): Pro
 	datedUntrashedOpenTaskStore.removeTask(id);
 	if (request.date) {
 		datedUntrashedOpenTaskStore.addOrUpdateTask({
-			...openTask,
+			id: openTask.id,
+			categoryId: openTask.categoryId,
+			title: openTask.title,
+			description: openTask.description,
 			date: request.date,
 			rank: networkCall.result.rank,
 			done: false
 		});
 	} else {
-		undatedTaskStore.addOrUpdateTask({ ...openTask, rank: networkCall.result.rank });
+		undatedTaskStore.addOrUpdateTask({
+			id: openTask.id,
+			categoryId: openTask.categoryId,
+			title: openTask.title,
+			description: openTask.description,
+			rank: networkCall.result.rank,
+			done: false
+		});
 	}
 }
 
