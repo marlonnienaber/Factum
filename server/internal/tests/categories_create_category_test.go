@@ -15,14 +15,14 @@ import (
 
 func TestCategoriesCreateCategoryUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(categoriesTransport.CreateCategoryRequest{
 		Title: "Work",
 		Color: "#3b82f6",
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/categories", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/categories", payload)
 
 	support.AssertErrorResponse(
 		t,
@@ -35,7 +35,7 @@ func TestCategoriesCreateCategoryUnauthenticated(t *testing.T) {
 
 func TestCategoriesCreateCategoryInvalidColor(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(categoriesTransport.CreateCategoryRequest{
@@ -45,7 +45,7 @@ func TestCategoriesCreateCategoryInvalidColor(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/categories",
 		payload,
@@ -57,14 +57,14 @@ func TestCategoriesCreateCategoryInvalidColor(t *testing.T) {
 
 func TestCategoriesCreateCategoryNoTitle(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(map[string]string{"color": "#3b82f6"})
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/categories",
 		payload,
@@ -81,7 +81,7 @@ func TestCategoriesCreateCategoryNoTitle(t *testing.T) {
 
 func TestCategoriesCreateCategoryTitleTooSmall(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(categoriesTransport.CreateCategoryRequest{
@@ -91,7 +91,7 @@ func TestCategoriesCreateCategoryTitleTooSmall(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/categories",
 		payload,
@@ -108,7 +108,7 @@ func TestCategoriesCreateCategoryTitleTooSmall(t *testing.T) {
 
 func TestCategoriesCreateCategoryTitleTooLong(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(categoriesTransport.CreateCategoryRequest{
@@ -118,7 +118,7 @@ func TestCategoriesCreateCategoryTitleTooLong(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/categories",
 		payload,
@@ -135,14 +135,14 @@ func TestCategoriesCreateCategoryTitleTooLong(t *testing.T) {
 
 func TestCategoriesCreateCategoryTitleAlreadyInUse(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	firstResp := support.MakeCreateCategoryRequest(t, app, "Work", "#111111", cookies...)
+	firstResp := support.MakeCreateCategoryRequest(t, router, "Work", "#111111", cookies...)
 	require.Equal(t, http.StatusCreated, firstResp.Code)
 
-	secondResp := support.MakeCreateCategoryRequest(t, app, "Work", "#222222", cookies...)
+	secondResp := support.MakeCreateCategoryRequest(t, router, "Work", "#222222", cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -155,14 +155,14 @@ func TestCategoriesCreateCategoryTitleAlreadyInUse(t *testing.T) {
 
 func TestCategoriesCreateCategoryColorAlreadyInUse(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	firstResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	firstResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, firstResp.Code)
 
-	secondResp := support.MakeCreateCategoryRequest(t, app, "Personal", "#3b82f6", cookies...)
+	secondResp := support.MakeCreateCategoryRequest(t, router, "Personal", "#3b82f6", cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -175,14 +175,14 @@ func TestCategoriesCreateCategoryColorAlreadyInUse(t *testing.T) {
 
 func TestCategoriesCreateCategoryMaximumCategoryCountReached(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	for index := range maximumCategoryCountPerUser {
 		resp := support.MakeCreateCategoryRequest(
 			t,
-			app,
+			router,
 			fmt.Sprintf("Category %d", index+1),
 			fmt.Sprintf("#%06x", index+1),
 			cookies...,
@@ -190,7 +190,7 @@ func TestCategoriesCreateCategoryMaximumCategoryCountReached(t *testing.T) {
 		require.Equal(t, http.StatusCreated, resp.Code)
 	}
 
-	resp := support.MakeCreateCategoryRequest(t, app, "One too many", "#ffffff", cookies...)
+	resp := support.MakeCreateCategoryRequest(t, router, "One too many", "#ffffff", cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -207,13 +207,13 @@ func TestCategoriesCreateCategoryTitleCanBeReusedByDifferentUser(t *testing.T) {
 		support.TestUser1Email,
 		support.TestUser2Email,
 	)
-	app := sut.App
+	router := sut.Router
 	firstSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	secondSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser2Email, support.TestUser1Password)
 
-	firstResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", firstSignUpResp.Result().Cookies()...)
+	firstResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", firstSignUpResp.Result().Cookies()...)
 	require.Equal(t, http.StatusCreated, firstResp.Code)
-	secondResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", secondSignUpResp.Result().Cookies()...)
+	secondResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", secondSignUpResp.Result().Cookies()...)
 	require.Equal(t, http.StatusCreated, secondResp.Code)
 
 	var firstCategory categoriesTransport.CreateCategoryResponse
@@ -226,7 +226,7 @@ func TestCategoriesCreateCategoryTitleCanBeReusedByDifferentUser(t *testing.T) {
 
 func TestCategoriesCreateCategory(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	title := "Work & personal"
@@ -238,7 +238,7 @@ func TestCategoriesCreateCategory(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/categories",
 		payload,

@@ -16,11 +16,11 @@ import (
 
 func TestTasksDragAndDropUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 	payload, err := json.Marshal(tasksTransport.TaskDragAndDropRequest{})
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/1/drag-and-drop", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/1/drag-and-drop", payload)
 
 	support.AssertErrorResponse(
 		t,
@@ -33,40 +33,40 @@ func TestTasksDragAndDropUnauthenticated(t *testing.T) {
 
 func TestTasksDragAndDropInvalidTaskId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	payload, err := json.Marshal(tasksTransport.TaskDragAndDropRequest{})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/-1/drag-and-drop", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/-1/drag-and-drop", payload, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_task_id", "Task id must be a positive integer.")
 }
 
 func TestTasksDragAndDropInvalidPreviousTaskId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	previousTaskId := int64(-1)
 	payload, err := json.Marshal(tasksTransport.TaskDragAndDropRequest{PreviousTaskId: &previousTaskId})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/1/drag-and-drop", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/1/drag-and-drop", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "previousTaskId", "previousTaskId must be greater than 0.")
 }
 
 func TestTasksDragAndDropInvalidDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	payload, err := json.Marshal(map[string]any{"date": "2026-02-30"})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/1/drag-and-drop", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/1/drag-and-drop", payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -79,34 +79,34 @@ func TestTasksDragAndDropInvalidDate(t *testing.T) {
 
 func TestTasksDragAndDropTaskNotFound(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	payload, err := json.Marshal(tasksTransport.TaskDragAndDropRequest{})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/999/drag-and-drop", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/999/drag-and-drop", payload, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusNotFound, "task_not_found", "No task exists for the provided id.")
 }
 
 func TestTasksDragAndDropPreviousTaskNotFound(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	tasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 
 	missingPreviousTaskId := int64(999)
 	payload, err := json.Marshal(tasksTransport.TaskDragAndDropRequest{PreviousTaskId: &missingPreviousTaskId})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", tasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -119,20 +119,20 @@ func TestTasksDragAndDropPreviousTaskNotFound(t *testing.T) {
 
 func TestTasksDragAndDropTaskCannotBeItsOwnPreviousTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	tasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 
 	payload, err := json.Marshal(tasksTransport.TaskDragAndDropRequest{PreviousTaskId: &tasks[0].Id})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", tasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -145,21 +145,21 @@ func TestTasksDragAndDropTaskCannotBeItsOwnPreviousTask(t *testing.T) {
 
 func TestTasksDragAndDropPreviousTaskBelongsToAnotherPartition(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 
 	payload, err := json.Marshal(tasksTransport.TaskDragAndDropRequest{PreviousTaskId: &datedTasks[0].Id})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", undatedTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -172,16 +172,16 @@ func TestTasksDragAndDropPreviousTaskBelongsToAnotherPartition(t *testing.T) {
 
 func TestTasksDragAndDropMovingFromDatedOpenUntrashedToDatedDoneUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	openTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	openTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(doneTasks[1].Rank, doneTasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -193,7 +193,7 @@ func TestTasksDragAndDropMovingFromDatedOpenUntrashedToDatedDoneUntrashed(t *tes
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", openTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -203,16 +203,16 @@ func TestTasksDragAndDropMovingFromDatedOpenUntrashedToDatedDoneUntrashed(t *tes
 
 func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedOpenUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	openTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	openTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(openTasks[1].Rank, openTasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -224,7 +224,7 @@ func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedOpenUntrashed(t *tes
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", doneTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -234,15 +234,15 @@ func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedOpenUntrashed(t *tes
 
 func TestTasksDragAndDropMovingWithinDatedOpenUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(tasks[1].Rank, tasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -254,7 +254,7 @@ func TestTasksDragAndDropMovingWithinDatedOpenUntrashed(t *testing.T) {
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", tasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -264,15 +264,15 @@ func TestTasksDragAndDropMovingWithinDatedOpenUntrashed(t *testing.T) {
 
 func TestTasksDragAndDropMovingWithinDatedDoneUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(tasks[1].Rank, tasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -284,7 +284,7 @@ func TestTasksDragAndDropMovingWithinDatedDoneUntrashed(t *testing.T) {
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", tasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -294,15 +294,15 @@ func TestTasksDragAndDropMovingWithinDatedDoneUntrashed(t *testing.T) {
 
 func TestTasksDragAndDropMovingWithinUndatedOpenUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	tasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 	expectedRank, err := fracdex.KeyBetween(tasks[1].Rank, tasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -314,7 +314,7 @@ func TestTasksDragAndDropMovingWithinUndatedOpenUntrashed(t *testing.T) {
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", tasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -324,16 +324,16 @@ func TestTasksDragAndDropMovingWithinUndatedOpenUntrashed(t *testing.T) {
 
 func TestTasksDragAndDropMovingFromUndatedOpenUntrashedToDatedOpenUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(datedTasks[1].Rank, datedTasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -345,7 +345,7 @@ func TestTasksDragAndDropMovingFromUndatedOpenUntrashedToDatedOpenUntrashed(t *t
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", undatedTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -355,16 +355,16 @@ func TestTasksDragAndDropMovingFromUndatedOpenUntrashedToDatedOpenUntrashed(t *t
 
 func TestTasksDragAndDropMovingFromDatedOpenUntrashedToUndatedOpenUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 	expectedRank, err := fracdex.KeyBetween(undatedTasks[1].Rank, undatedTasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -376,7 +376,7 @@ func TestTasksDragAndDropMovingFromDatedOpenUntrashedToUndatedOpenUntrashed(t *t
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", datedTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -386,15 +386,15 @@ func TestTasksDragAndDropMovingFromDatedOpenUntrashedToUndatedOpenUntrashed(t *t
 
 func TestTasksDragAndDropMovingFromDatedOpenUntrashedToDatedOpenUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	targetDate, err := shared.ParseDate("2026-03-26")
 	require.NoError(t, err, "parsing test date failed")
 	expectedRank, err := fracdex.KeyBetween("", "")
@@ -408,7 +408,7 @@ func TestTasksDragAndDropMovingFromDatedOpenUntrashedToDatedOpenUntrashed(t *tes
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", tasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -418,18 +418,18 @@ func TestTasksDragAndDropMovingFromDatedOpenUntrashedToDatedOpenUntrashed(t *tes
 
 func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedDoneUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	sourceTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	sourceTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	targetDate, err := shared.ParseDate("2026-03-26")
 	require.NoError(t, err, "parsing test date failed")
-	targetTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, targetDate, cookies...)
+	targetTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, targetDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(targetTasks[1].Rank, targetTasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -441,7 +441,7 @@ func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedDoneUntrashed(t *tes
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", sourceTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -451,16 +451,16 @@ func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedDoneUntrashed(t *tes
 
 func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedDoneTrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	sourceTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	trashedTasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	sourceTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	trashedTasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(trashedTasks[1].Rank, trashedTasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -472,7 +472,7 @@ func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedDoneTrashed(t *testi
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", sourceTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -482,16 +482,16 @@ func TestTasksDragAndDropMovingFromDatedDoneUntrashedToDatedDoneTrashed(t *testi
 
 func TestTasksDragAndDropMovingFromTrashedToDatedDoneUntrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	trashedTasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	targetTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	trashedTasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	targetTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(targetTasks[1].Rank, targetTasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -503,7 +503,7 @@ func TestTasksDragAndDropMovingFromTrashedToDatedDoneUntrashed(t *testing.T) {
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", trashedTasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")
@@ -513,15 +513,15 @@ func TestTasksDragAndDropMovingFromTrashedToDatedDoneUntrashed(t *testing.T) {
 
 func TestTasksDragAndDropMovingWithinTrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	expectedRank, err := fracdex.KeyBetween(tasks[1].Rank, tasks[2].Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
@@ -533,7 +533,7 @@ func TestTasksDragAndDropMovingWithinTrashed(t *testing.T) {
 	})
 	require.NoError(t, err, "serializing request failed")
 	path := fmt.Sprintf("/api/tasks/%d/drag-and-drop", tasks[0].Id)
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, path, payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, path, payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.TaskDragAndDropResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode drag and drop response")

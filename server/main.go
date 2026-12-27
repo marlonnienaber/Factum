@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
 
@@ -29,7 +30,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := app.Run(":" + env.ServerPort); err != nil {
+	if err := app.Run(context.Background(), ":"+env.ServerPort); err != nil {
 		slog.Error(errorTraceMessage, "error", err)
 		os.Exit(1)
 	}

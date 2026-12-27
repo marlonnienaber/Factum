@@ -75,6 +75,24 @@ func (store *TaskStore) GetSchedulingState(ctx context.Context, userId int64) (*
 	return &response, nil
 }
 
+func (store *TaskStore) DeleteAllTrashedTasks(ctx context.Context) (int64, error) {
+	errorTraceMessage := "deleting all trashed tasks failed"
+
+	result, err := store.db.ExecContext(ctx, `
+		DELETE FROM tasks
+		WHERE trashed = TRUE
+	`)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+
+	return rowsAffected, nil
+}
+
 func (store *TaskStore) DeleteTrashedTask(ctx context.Context, transaction *sqlx.Tx, userId int64, taskId int64) error {
 	errorTraceMessage := "deleting trashed task failed"
 

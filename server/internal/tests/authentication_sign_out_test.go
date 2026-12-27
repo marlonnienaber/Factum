@@ -10,13 +10,13 @@ import (
 
 func TestAuthenticationSignOutSuccess(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	signInResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	signOutResp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/sign-out",
 		nil,
@@ -29,9 +29,9 @@ func TestAuthenticationSignOutSuccess(t *testing.T) {
 
 func TestAuthenticationSignOutUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-out", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-out", nil)
 
 	support.AssertErrorResponse(
 		t,

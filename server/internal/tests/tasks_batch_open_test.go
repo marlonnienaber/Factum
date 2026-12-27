@@ -14,11 +14,11 @@ import (
 
 func TestTasksBatchOpenUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{TaskIds: []int64{1}})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload)
 
 	support.AssertErrorResponse(
 		t,
@@ -31,20 +31,20 @@ func TestTasksBatchOpenUnauthenticated(t *testing.T) {
 
 func TestTasksBatchOpenEmptyTaskIds(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{TaskIds: []int64{}})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "taskIds", "taskIds must contain at least 1 items.")
 }
 
 func TestTasksBatchOpenTooManyTaskIds(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -54,33 +54,33 @@ func TestTasksBatchOpenTooManyTaskIds(t *testing.T) {
 	}
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{TaskIds: taskIds})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "taskIds", "taskIds must contain at most 50 items.")
 }
 
 func TestTasksBatchOpenDuplicateTaskId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{TaskIds: []int64{1, 1}})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "taskIds", "taskIds must not contain duplicate values.")
 }
 
 func TestTasksBatchOpenInvalidTaskId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{TaskIds: []int64{0}})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "taskIds[0]", "taskIds[0] must be greater than 0.")
 }
@@ -91,30 +91,30 @@ func TestTasksBatchOpenOneTaskOwnedByDifferentUser(t *testing.T) {
 		support.TestUser1Email,
 		support.TestUser2Email,
 	)
-	app := sut.App
+	router := sut.Router
 	firstSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	firstUserCookies := firstSignUpResp.Result().Cookies()
 	secondSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser2Email, support.TestUser2Password)
 	secondUserCookies := secondSignUpResp.Result().Cookies()
 
-	firstCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", firstUserCookies...)
+	firstCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", firstUserCookies...)
 	require.Equal(t, http.StatusCreated, firstCategoryResp.Code)
 	var firstCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(firstCategoryResp.Body).Decode(&firstCategory), "failed to decode first category response")
 
-	secondCategoryResp := support.MakeCreateCategoryRequest(t, app, "Personal", "#3b82f6", secondUserCookies...)
+	secondCategoryResp := support.MakeCreateCategoryRequest(t, router, "Personal", "#3b82f6", secondUserCookies...)
 	require.Equal(t, http.StatusCreated, secondCategoryResp.Code)
 	var secondCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(secondCategoryResp.Body).Decode(&secondCategory), "failed to decode second category response")
 
-	firstUserTasks := support.PrepareDoneDatedUntrashedTasks(t, app, firstCategory.Id, support.TestTaskDate, firstUserCookies...)
-	secondUserTasks := support.PrepareDoneDatedUntrashedTasks(t, app, secondCategory.Id, support.TestTaskDate, secondUserCookies...)
+	firstUserTasks := support.PrepareDoneDatedUntrashedTasks(t, router, firstCategory.Id, support.TestTaskDate, firstUserCookies...)
+	secondUserTasks := support.PrepareDoneDatedUntrashedTasks(t, router, secondCategory.Id, support.TestTaskDate, secondUserCookies...)
 
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{
 		TaskIds: []int64{firstUserTasks[0].Id, secondUserTasks[0].Id},
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, firstUserCookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, firstUserCookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -127,23 +127,23 @@ func TestTasksBatchOpenOneTaskOwnedByDifferentUser(t *testing.T) {
 
 func TestTasksBatchOpenOneTaskAlreadyOpen(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	completedTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	openTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	completedTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	openTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{
 		TaskIds: []int64{completedTasks[0].Id, openTasks[0].Id},
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -156,17 +156,17 @@ func TestTasksBatchOpenOneTaskAlreadyOpen(t *testing.T) {
 
 func TestTasksBatchOpenOneTaskTrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	trashedTasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	completedUntrashedTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	trashedTasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	completedUntrashedTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	var completedTrashedTask tasksTransport.TrashedTaskResponse
 	for _, task := range trashedTasks {
 		if task.Done {
@@ -181,7 +181,7 @@ func TestTasksBatchOpenOneTaskTrashed(t *testing.T) {
 		TaskIds: []int64{completedUntrashedTasks[0].Id, completedTrashedTask.Id},
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -194,21 +194,21 @@ func TestTasksBatchOpenOneTaskTrashed(t *testing.T) {
 
 func TestTasksBatchOpenMultipleTasks(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	datedDoneTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	datedDoneTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	payload, err := json.Marshal(tasksTransport.BatchUpdateDoneRequest{
 		TaskIds: []int64{datedDoneTasks[0].Id, datedDoneTasks[1].Id},
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/batch-open", payload, cookies...)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody []tasksTransport.BatchOpenTaskResponse

@@ -14,9 +14,9 @@ import (
 
 func TestCategoriesDeleteCategoryUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodDelete, "/api/categories/1", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodDelete, "/api/categories/1", nil)
 
 	support.AssertErrorResponse(
 		t,
@@ -29,12 +29,12 @@ func TestCategoriesDeleteCategoryUnauthenticated(t *testing.T) {
 
 func TestCategoriesDeleteCategoryInvalidId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodDelete,
 		"/api/categories/invalid",
 		nil,
@@ -52,12 +52,12 @@ func TestCategoriesDeleteCategoryInvalidId(t *testing.T) {
 
 func TestCategoriesDeleteCategoryNotFound(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodDelete,
 		"/api/categories/1",
 		nil,
@@ -75,12 +75,12 @@ func TestCategoriesDeleteCategoryNotFound(t *testing.T) {
 
 func TestCategoriesDeleteCategoryStillReferenced(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	createCategoryResp := support.MakeCreateCategoryRequest(
 		t,
-		app,
+		router,
 		"Work",
 		"#3b82f6",
 		signUpResp.Result().Cookies()...,
@@ -96,7 +96,7 @@ func TestCategoriesDeleteCategoryStillReferenced(t *testing.T) {
 
 	createTaskResp := support.MakeCreateTaskRequest(
 		t,
-		app,
+		router,
 		"Referenced task",
 		nil,
 		nil,
@@ -107,7 +107,7 @@ func TestCategoriesDeleteCategoryStillReferenced(t *testing.T) {
 
 	deleteResp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodDelete,
 		"/api/categories/1",
 		nil,
@@ -129,18 +129,18 @@ func TestCategoriesDeleteCategoryOwnedByDifferentUser(t *testing.T) {
 		support.TestUser1Email,
 		support.TestUser2Email,
 	)
-	app := sut.App
+	router := sut.Router
 	ownerSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	otherSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser2Email, support.TestUser2Password)
 
-	createResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", ownerSignUpResp.Result().Cookies()...)
+	createResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", ownerSignUpResp.Result().Cookies()...)
 	require.Equal(t, http.StatusCreated, createResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(createResp.Body).Decode(&category), "failed to decode category response")
 
 	deleteResp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodDelete,
 		fmt.Sprintf("/api/categories/%d", category.Id),
 		nil,
@@ -158,12 +158,12 @@ func TestCategoriesDeleteCategoryOwnedByDifferentUser(t *testing.T) {
 
 func TestCategoriesDeleteCategory(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	createCategoryResp := support.MakeCreateCategoryRequest(
 		t,
-		app,
+		router,
 		"Work",
 		"#3b82f6",
 		signUpResp.Result().Cookies()...,
@@ -172,7 +172,7 @@ func TestCategoriesDeleteCategory(t *testing.T) {
 
 	deleteResp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodDelete,
 		"/api/categories/1",
 		nil,

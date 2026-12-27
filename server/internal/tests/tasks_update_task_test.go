@@ -16,7 +16,7 @@ import (
 
 func TestTasksUpdateTaskUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(tasksTransport.UpdateTaskRequest{
 		Id:         1,
@@ -24,7 +24,7 @@ func TestTasksUpdateTaskUnauthenticated(t *testing.T) {
 		CategoryId: 1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload)
 
 	support.AssertErrorResponse(
 		t,
@@ -37,7 +37,7 @@ func TestTasksUpdateTaskUnauthenticated(t *testing.T) {
 
 func TestTasksUpdateTaskNoId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -46,14 +46,14 @@ func TestTasksUpdateTaskNoId(t *testing.T) {
 		"categoryId": 1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "id", "id must be greater than 0.")
 }
 
 func TestTasksUpdateTaskInvalidId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -63,14 +63,14 @@ func TestTasksUpdateTaskInvalidId(t *testing.T) {
 		CategoryId: 1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "id", "id must be greater than 0.")
 }
 
 func TestTasksUpdateTaskNoTitle(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -79,14 +79,14 @@ func TestTasksUpdateTaskNoTitle(t *testing.T) {
 		"categoryId": 1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "title", "title must be at least 1 characters long.")
 }
 
 func TestTasksUpdateTaskTitleTooShort(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -96,14 +96,14 @@ func TestTasksUpdateTaskTitleTooShort(t *testing.T) {
 		CategoryId: 1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "title", "title must be at least 1 characters long.")
 }
 
 func TestTasksUpdateTaskTitleTooLong(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -113,14 +113,14 @@ func TestTasksUpdateTaskTitleTooLong(t *testing.T) {
 		CategoryId: 1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(t, resp, "title", "title must be at most 100 characters long.")
 }
 
 func TestTasksUpdateTaskDescriptionTooShort(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -132,7 +132,7 @@ func TestTasksUpdateTaskDescriptionTooShort(t *testing.T) {
 		CategoryId:  1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(
 		t,
@@ -144,7 +144,7 @@ func TestTasksUpdateTaskDescriptionTooShort(t *testing.T) {
 
 func TestTasksUpdateTaskDescriptionTooLong(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -156,7 +156,7 @@ func TestTasksUpdateTaskDescriptionTooLong(t *testing.T) {
 		CategoryId:  1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(
 		t,
@@ -168,7 +168,7 @@ func TestTasksUpdateTaskDescriptionTooLong(t *testing.T) {
 
 func TestTasksUpdateTaskNoCategoryId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -177,7 +177,7 @@ func TestTasksUpdateTaskNoCategoryId(t *testing.T) {
 		"title": "Task",
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(
 		t,
@@ -189,7 +189,7 @@ func TestTasksUpdateTaskNoCategoryId(t *testing.T) {
 
 func TestTasksUpdateTaskInvalidCategoryId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -199,7 +199,7 @@ func TestTasksUpdateTaskInvalidCategoryId(t *testing.T) {
 		CategoryId: -1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertValidationErrorResponse(
 		t,
@@ -211,11 +211,11 @@ func TestTasksUpdateTaskInvalidCategoryId(t *testing.T) {
 
 func TestTasksUpdateTaskTaskNotFound(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
@@ -226,7 +226,7 @@ func TestTasksUpdateTaskTaskNotFound(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -239,16 +239,16 @@ func TestTasksUpdateTaskTaskNotFound(t *testing.T) {
 
 func TestTasksUpdateTaskCategoryNotFound(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	taskResp := support.MakeCreateTaskRequest(t, app, "Task", nil, nil, category.Id, cookies...)
+	taskResp := support.MakeCreateTaskRequest(t, router, "Task", nil, nil, category.Id, cookies...)
 	require.Equal(t, http.StatusCreated, taskResp.Code)
 	var task tasksTransport.CreateTaskResponse
 	require.NoError(t, json.NewDecoder(taskResp.Body).Decode(&task), "failed to decode task response")
@@ -259,7 +259,7 @@ func TestTasksUpdateTaskCategoryNotFound(t *testing.T) {
 		CategoryId: category.Id + 1,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -276,19 +276,19 @@ func TestTasksUpdateTaskWithCategoryOwnedByDifferentUser(t *testing.T) {
 		support.TestUser1Email,
 		support.TestUser2Email,
 	)
-	app := sut.App
+	router := sut.Router
 	firstSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	firstUserCookies := firstSignUpResp.Result().Cookies()
 	secondSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser2Email, support.TestUser2Password)
 
-	firstCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", firstUserCookies...)
+	firstCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", firstUserCookies...)
 	require.Equal(t, http.StatusCreated, firstCategoryResp.Code)
 	var firstCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(firstCategoryResp.Body).Decode(&firstCategory), "failed to decode first category response")
 
 	secondCategoryResp := support.MakeCreateCategoryRequest(
 		t,
-		app,
+		router,
 		"Personal",
 		"#3b82f6",
 		secondSignUpResp.Result().Cookies()...,
@@ -297,7 +297,7 @@ func TestTasksUpdateTaskWithCategoryOwnedByDifferentUser(t *testing.T) {
 	var secondCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(secondCategoryResp.Body).Decode(&secondCategory), "failed to decode second category response")
 
-	taskResp := support.MakeCreateTaskRequest(t, app, "Task", nil, nil, firstCategory.Id, firstUserCookies...)
+	taskResp := support.MakeCreateTaskRequest(t, router, "Task", nil, nil, firstCategory.Id, firstUserCookies...)
 	require.Equal(t, http.StatusCreated, taskResp.Code)
 	var task tasksTransport.CreateTaskResponse
 	require.NoError(t, json.NewDecoder(taskResp.Body).Decode(&task), "failed to decode task response")
@@ -308,7 +308,7 @@ func TestTasksUpdateTaskWithCategoryOwnedByDifferentUser(t *testing.T) {
 		CategoryId: secondCategory.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, firstUserCookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, firstUserCookies...)
 
 	support.AssertErrorResponse(
 		t,
@@ -321,16 +321,16 @@ func TestTasksUpdateTaskWithCategoryOwnedByDifferentUser(t *testing.T) {
 
 func TestTasksUpdateTaskChangeTitle(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	taskResp := support.MakeCreateTaskRequest(t, app, "Old title", nil, nil, category.Id, cookies...)
+	taskResp := support.MakeCreateTaskRequest(t, router, "Old title", nil, nil, category.Id, cookies...)
 	require.Equal(t, http.StatusCreated, taskResp.Code)
 	var task tasksTransport.CreateTaskResponse
 	require.NoError(t, json.NewDecoder(taskResp.Body).Decode(&task), "failed to decode task response")
@@ -341,7 +341,7 @@ func TestTasksUpdateTaskChangeTitle(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -353,16 +353,16 @@ func TestTasksUpdateTaskChangeTitle(t *testing.T) {
 
 func TestTasksUpdateTaskAddDescription(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	taskResp := support.MakeCreateTaskRequest(t, app, "Task", nil, nil, category.Id, cookies...)
+	taskResp := support.MakeCreateTaskRequest(t, router, "Task", nil, nil, category.Id, cookies...)
 	require.Equal(t, http.StatusCreated, taskResp.Code)
 	var task tasksTransport.CreateTaskResponse
 	require.NoError(t, json.NewDecoder(taskResp.Body).Decode(&task), "failed to decode task response")
@@ -375,7 +375,7 @@ func TestTasksUpdateTaskAddDescription(t *testing.T) {
 		CategoryId:  category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -387,17 +387,17 @@ func TestTasksUpdateTaskAddDescription(t *testing.T) {
 
 func TestTasksUpdateTaskRemoveDescription(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
 	description := "Description"
-	taskResp := support.MakeCreateTaskRequest(t, app, "Task", &description, nil, category.Id, cookies...)
+	taskResp := support.MakeCreateTaskRequest(t, router, "Task", &description, nil, category.Id, cookies...)
 	require.Equal(t, http.StatusCreated, taskResp.Code)
 	var task tasksTransport.CreateTaskResponse
 	require.NoError(t, json.NewDecoder(taskResp.Body).Decode(&task), "failed to decode task response")
@@ -408,7 +408,7 @@ func TestTasksUpdateTaskRemoveDescription(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -420,17 +420,17 @@ func TestTasksUpdateTaskRemoveDescription(t *testing.T) {
 
 func TestTasksUpdateTaskChangeDescription(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
 	oldDescription := "Old description"
-	taskResp := support.MakeCreateTaskRequest(t, app, "Task", &oldDescription, nil, category.Id, cookies...)
+	taskResp := support.MakeCreateTaskRequest(t, router, "Task", &oldDescription, nil, category.Id, cookies...)
 	require.Equal(t, http.StatusCreated, taskResp.Code)
 	var task tasksTransport.CreateTaskResponse
 	require.NoError(t, json.NewDecoder(taskResp.Body).Decode(&task), "failed to decode task response")
@@ -443,7 +443,7 @@ func TestTasksUpdateTaskChangeDescription(t *testing.T) {
 		CategoryId:  category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -455,17 +455,17 @@ func TestTasksUpdateTaskChangeDescription(t *testing.T) {
 
 func TestTasksUpdateTaskFromOpenWithoutDateUntrashedToDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	undatedTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	task := undatedTasks[0]
 	payload, err := json.Marshal(tasksTransport.UpdateTaskRequest{
 		Id:         task.Id,
@@ -474,7 +474,7 @@ func TestTasksUpdateTaskFromOpenWithoutDateUntrashedToDate(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -486,17 +486,17 @@ func TestTasksUpdateTaskFromOpenWithoutDateUntrashedToDate(t *testing.T) {
 
 func TestTasksUpdateTaskFromOpenWithDateUntrashedToNoDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	task := datedTasks[0]
 
 	payload, err := json.Marshal(tasksTransport.UpdateTaskRequest{
@@ -505,7 +505,7 @@ func TestTasksUpdateTaskFromOpenWithDateUntrashedToNoDate(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -517,17 +517,17 @@ func TestTasksUpdateTaskFromOpenWithDateUntrashedToNoDate(t *testing.T) {
 
 func TestTasksUpdateTaskFromDoneWithDateUntrashedToNoDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	task := doneTasks[0]
 
 	payload, err := json.Marshal(tasksTransport.UpdateTaskRequest{
@@ -536,7 +536,7 @@ func TestTasksUpdateTaskFromDoneWithDateUntrashedToNoDate(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -548,16 +548,16 @@ func TestTasksUpdateTaskFromDoneWithDateUntrashedToNoDate(t *testing.T) {
 
 func TestTasksUpdateTaskFromDoneWithDateTrashedToNoDateTrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	trashedTasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	trashedTasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	var task tasksTransport.TrashedTaskResponse
 	for _, candidate := range trashedTasks {
 		if candidate.Done && candidate.Date != nil {
@@ -573,7 +573,7 @@ func TestTasksUpdateTaskFromDoneWithDateTrashedToNoDateTrashed(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -586,16 +586,16 @@ func TestTasksUpdateTaskFromDoneWithDateTrashedToNoDateTrashed(t *testing.T) {
 
 func TestTasksUpdateTaskFromOpenWithDateTrashedToNoDateTrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	trashedTasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	trashedTasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	var task tasksTransport.TrashedTaskResponse
 	for _, candidate := range trashedTasks {
 		if !candidate.Done && candidate.Date != nil {
@@ -611,7 +611,7 @@ func TestTasksUpdateTaskFromOpenWithDateTrashedToNoDateTrashed(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -624,16 +624,16 @@ func TestTasksUpdateTaskFromOpenWithDateTrashedToNoDateTrashed(t *testing.T) {
 
 func TestTasksUpdateTaskFromOpenWithoutDateTrashedToDateTrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	trashedTasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	trashedTasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	var task tasksTransport.TrashedTaskResponse
 	for _, candidate := range trashedTasks {
 		if !candidate.Done && candidate.Date == nil {
@@ -652,7 +652,7 @@ func TestTasksUpdateTaskFromOpenWithoutDateTrashedToDateTrashed(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -665,16 +665,16 @@ func TestTasksUpdateTaskFromOpenWithoutDateTrashedToDateTrashed(t *testing.T) {
 
 func TestTasksUpdateTaskFromOpenWithDateToOtherDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	datedTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	task := datedTasks[0]
 	targetDate, err := shared.ParseDate("2026-03-26")
 	require.NoError(t, err, "parsing test date failed")
@@ -686,7 +686,7 @@ func TestTasksUpdateTaskFromOpenWithDateToOtherDate(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -698,16 +698,16 @@ func TestTasksUpdateTaskFromOpenWithDateToOtherDate(t *testing.T) {
 
 func TestTasksUpdateTaskFromDoneWithDateToOtherDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	task := doneTasks[0]
 	targetDate, err := shared.ParseDate("2026-03-26")
 	require.NoError(t, err, "parsing test date failed")
@@ -719,7 +719,7 @@ func TestTasksUpdateTaskFromDoneWithDateToOtherDate(t *testing.T) {
 		CategoryId: category.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -731,21 +731,21 @@ func TestTasksUpdateTaskFromDoneWithDateToOtherDate(t *testing.T) {
 
 func TestTasksUpdateTaskChangeCategory(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	oldCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	oldCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, oldCategoryResp.Code)
 	var oldCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(oldCategoryResp.Body).Decode(&oldCategory), "failed to decode category response")
 
-	newCategoryResp := support.MakeCreateCategoryRequest(t, app, "Personal", "#22c55e", cookies...)
+	newCategoryResp := support.MakeCreateCategoryRequest(t, router, "Personal", "#22c55e", cookies...)
 	require.Equal(t, http.StatusCreated, newCategoryResp.Code)
 	var newCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(newCategoryResp.Body).Decode(&newCategory), "failed to decode category response")
 
-	taskResp := support.MakeCreateTaskRequest(t, app, "Task", nil, nil, oldCategory.Id, cookies...)
+	taskResp := support.MakeCreateTaskRequest(t, router, "Task", nil, nil, oldCategory.Id, cookies...)
 	require.Equal(t, http.StatusCreated, taskResp.Code)
 	var task tasksTransport.CreateTaskResponse
 	require.NoError(t, json.NewDecoder(taskResp.Body).Decode(&task), "failed to decode task response")
@@ -756,7 +756,7 @@ func TestTasksUpdateTaskChangeCategory(t *testing.T) {
 		CategoryId: newCategory.Id,
 	})
 	require.NoError(t, err, "serializing request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPut, "/api/tasks", payload, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPut, "/api/tasks", payload, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.UpdateTaskResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")

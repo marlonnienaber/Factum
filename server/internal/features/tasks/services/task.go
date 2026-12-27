@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jmoiron/sqlx"
 	categoriesStores "github.com/marlonnienaber/Factum/server/internal/features/categories/stores"
@@ -34,6 +33,7 @@ type TaskService struct {
 	taskStore     *stores.TaskStore
 	categoryStore *categoriesStores.CategoryStore
 	rankService   *RankService
+	clock         shared.Clock
 }
 
 func NewTaskService(
@@ -41,12 +41,14 @@ func NewTaskService(
 	taskStore *stores.TaskStore,
 	categoryStore *categoriesStores.CategoryStore,
 	rankService *RankService,
+	clock shared.Clock,
 ) *TaskService {
 	return &TaskService{
 		db:            db,
 		taskStore:     taskStore,
 		categoryStore: categoryStore,
 		rankService:   rankService,
+		clock:         clock,
 	}
 }
 
@@ -354,7 +356,7 @@ func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, ta
 		}
 		task.Done = !task.Done
 		if task.Done && task.Date == nil {
-			currentDate := shared.NewDate(time.Now())
+			currentDate := shared.NewDate(service.clock.Now())
 			task.Date = &currentDate
 		}
 		if task.Trashed {
@@ -394,7 +396,7 @@ func (service *TaskService) ToggleTaskDone(ctx context.Context, userId int64, ta
 
 func (service *TaskService) BatchCompleteTasks(ctx context.Context, userId int64, taskIds []int64) ([]transport.BatchCompleteTaskResponse, error) {
 	errorTraceMessage := "batch completing tasks failed"
-	currentDate := shared.NewDate(time.Now())
+	currentDate := shared.NewDate(service.clock.Now())
 
 	response, err := shared.ExecuteAsSerializableTransaction(ctx, service.db, func(transaction *sqlx.Tx) ([]transport.BatchCompleteTaskResponse, error) {
 		tasks, err := service.taskStore.GetTasksByIdsForUser(ctx, transaction, taskIds, userId)

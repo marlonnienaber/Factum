@@ -17,7 +17,7 @@ import (
 
 func TestTasksCreateTaskUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(tasksTransport.CreateTaskRequest{
 		Title:      "Task",
@@ -25,7 +25,7 @@ func TestTasksCreateTaskUnauthenticated(t *testing.T) {
 	})
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/tasks", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/tasks", payload)
 
 	support.AssertErrorResponse(
 		t,
@@ -38,7 +38,7 @@ func TestTasksCreateTaskUnauthenticated(t *testing.T) {
 
 func TestTasksCreateTaskNoTitleProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(map[string]any{
@@ -47,7 +47,7 @@ func TestTasksCreateTaskNoTitleProvided(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -64,7 +64,7 @@ func TestTasksCreateTaskNoTitleProvided(t *testing.T) {
 
 func TestTasksCreateTaskTitleTooShort(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(tasksTransport.CreateTaskRequest{
@@ -74,7 +74,7 @@ func TestTasksCreateTaskTitleTooShort(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -91,7 +91,7 @@ func TestTasksCreateTaskTitleTooShort(t *testing.T) {
 
 func TestTasksCreateTaskTitleTooLong(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(tasksTransport.CreateTaskRequest{
@@ -101,7 +101,7 @@ func TestTasksCreateTaskTitleTooLong(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -118,7 +118,7 @@ func TestTasksCreateTaskTitleTooLong(t *testing.T) {
 
 func TestTasksCreateTaskDescriptionTooShort(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	description := ""
@@ -130,7 +130,7 @@ func TestTasksCreateTaskDescriptionTooShort(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -147,7 +147,7 @@ func TestTasksCreateTaskDescriptionTooShort(t *testing.T) {
 
 func TestTasksCreateTaskDescriptionTooLong(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	description := strings.Repeat("a", maximumTaskDescriptionLength+1)
@@ -159,7 +159,7 @@ func TestTasksCreateTaskDescriptionTooLong(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -176,7 +176,7 @@ func TestTasksCreateTaskDescriptionTooLong(t *testing.T) {
 
 func TestTasksCreateTaskInvalidDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(map[string]any{
@@ -187,7 +187,7 @@ func TestTasksCreateTaskInvalidDate(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -205,7 +205,7 @@ func TestTasksCreateTaskInvalidDate(t *testing.T) {
 
 func TestTasksCreateTaskNoCategoryId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(map[string]any{
@@ -214,7 +214,7 @@ func TestTasksCreateTaskNoCategoryId(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -231,7 +231,7 @@ func TestTasksCreateTaskNoCategoryId(t *testing.T) {
 
 func TestTasksCreateTaskInvalidCategoryId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(tasksTransport.CreateTaskRequest{
@@ -241,7 +241,7 @@ func TestTasksCreateTaskInvalidCategoryId(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -258,7 +258,7 @@ func TestTasksCreateTaskInvalidCategoryId(t *testing.T) {
 
 func TestTasksCreateTaskNonExistingCategoryId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	payload, err := json.Marshal(tasksTransport.CreateTaskRequest{
@@ -268,7 +268,7 @@ func TestTasksCreateTaskNonExistingCategoryId(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -290,18 +290,18 @@ func TestTasksCreateTaskWithCategoryOwnedByDifferentUser(t *testing.T) {
 		support.TestUser1Email,
 		support.TestUser2Email,
 	)
-	app := sut.App
+	router := sut.Router
 	ownerSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	otherSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser2Email, support.TestUser2Password)
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", ownerSignUpResp.Result().Cookies()...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", ownerSignUpResp.Result().Cookies()...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
 	resp := support.MakeCreateTaskRequest(
 		t,
-		app,
+		router,
 		"Task",
 		nil,
 		nil,
@@ -320,12 +320,12 @@ func TestTasksCreateTaskWithCategoryOwnedByDifferentUser(t *testing.T) {
 
 func TestTasksCreateTaskWithDescriptionWithDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	createCategoryResp := support.MakeCreateCategoryRequest(
 		t,
-		app,
+		router,
 		"Work",
 		"#3b82f6",
 		signUpResp.Result().Cookies()...,
@@ -351,7 +351,7 @@ func TestTasksCreateTaskWithDescriptionWithDate(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -368,12 +368,12 @@ func TestTasksCreateTaskWithDescriptionWithDate(t *testing.T) {
 
 func TestTasksCreateTaskWithoutDescriptionWithoutDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	createCategoryResp := support.MakeCreateCategoryRequest(
 		t,
-		app,
+		router,
 		"Work",
 		"#3b82f6",
 		signUpResp.Result().Cookies()...,
@@ -394,7 +394,7 @@ func TestTasksCreateTaskWithoutDescriptionWithoutDate(t *testing.T) {
 	require.NoError(t, err, "serializing request failed")
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPost,
 		"/api/tasks",
 		payload,
@@ -411,21 +411,21 @@ func TestTasksCreateTaskWithoutDescriptionWithoutDate(t *testing.T) {
 
 func TestTasksCreateTaskMaximumTaskCountReached(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	createCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	createCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, createCategoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(createCategoryResp.Body).Decode(&category), "failed to decode category response")
 
 	for range maximumTaskCountPerUser {
-		resp := support.MakeCreateTaskRequest(t, app, "Task", nil, nil, category.Id, cookies...)
+		resp := support.MakeCreateTaskRequest(t, router, "Task", nil, nil, category.Id, cookies...)
 		require.Equal(t, http.StatusCreated, resp.Code)
 	}
 
-	resp := support.MakeCreateTaskRequest(t, app, "Task", nil, nil, category.Id, cookies...)
+	resp := support.MakeCreateTaskRequest(t, router, "Task", nil, nil, category.Id, cookies...)
 
 	support.AssertErrorResponse(
 		t,

@@ -3,13 +3,12 @@ package handlers
 import (
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/marlonnienaber/Factum/server/internal/features/tasks/stores"
 	"github.com/marlonnienaber/Factum/server/internal/shared"
 )
 
-func NewGetDatedUntrashedDoneTodayTasksHandler(taskStore *stores.TaskStore) shared.AuthenticatedHandlerFunc {
+func NewGetDatedUntrashedDoneTodayTasksHandler(taskStore *stores.TaskStore, clock shared.Clock) shared.AuthenticatedHandlerFunc {
 	return func(c *shared.AuthenticatedContext) {
 		rank, rankErr := shared.GetOptionalRankQueryParameter(c, "rank")
 
@@ -18,7 +17,7 @@ func NewGetDatedUntrashedDoneTodayTasksHandler(taskStore *stores.TaskStore) shar
 			return
 		}
 
-		today := shared.NewDate(time.Now())
+		today := shared.NewDate(clock.Now())
 		response, err := taskStore.GetDatedUntrashedDoneTodayTasks(c.Request.Context(), c.UserId, today, rank)
 		if err != nil {
 			slog.Error("handling get dated untrashed done today tasks failed", "error", err)

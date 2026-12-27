@@ -14,7 +14,7 @@ import (
 
 func TestAuthenticationSignInSuccess(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	support.MakeVerifyEmailAndSignUpRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	body := transport.SignInRequest{
@@ -24,7 +24,7 @@ func TestAuthenticationSignInSuccess(t *testing.T) {
 	payload, err := json.Marshal(body)
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-in", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-in", payload)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 
@@ -36,7 +36,7 @@ func TestAuthenticationSignInSuccess(t *testing.T) {
 
 func TestAuthenticationSignInInvalidEmail(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	body := transport.SignInRequest{
 		Email:    "benexample.com",
@@ -45,14 +45,14 @@ func TestAuthenticationSignInInvalidEmail(t *testing.T) {
 	payload, err := json.Marshal(body)
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-in", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-in", payload)
 
 	support.AssertValidationErrorResponse(t, resp, "email", "email must be a valid email address.")
 }
 
 func TestAuthenticationSignInPasswordTooShort(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	body := transport.SignInRequest{
 		Email:    support.TestUser1Email,
@@ -61,14 +61,14 @@ func TestAuthenticationSignInPasswordTooShort(t *testing.T) {
 	payload, err := json.Marshal(body)
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-in", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-in", payload)
 
 	support.AssertValidationErrorResponse(t, resp, "password", "password must be at least 10 characters long.")
 }
 
 func TestAuthenticationSignInPasswordTooLong(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	body := transport.SignInRequest{
 		Email:    support.TestUser1Email,
@@ -77,14 +77,14 @@ func TestAuthenticationSignInPasswordTooLong(t *testing.T) {
 	payload, err := json.Marshal(body)
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-in", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-in", payload)
 
 	support.AssertValidationErrorResponse(t, resp, "password", "password must be at most 128 characters long.")
 }
 
 func TestAuthenticationSignInInvalidCredentialsOnNonExistentEmail(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	body := transport.SignInRequest{
 		Email:    support.TestUser1Email,
@@ -93,7 +93,7 @@ func TestAuthenticationSignInInvalidCredentialsOnNonExistentEmail(t *testing.T) 
 	payload, err := json.Marshal(body)
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-in", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-in", payload)
 
 	support.AssertErrorResponse(
 		t,
@@ -106,7 +106,7 @@ func TestAuthenticationSignInInvalidCredentialsOnNonExistentEmail(t *testing.T) 
 
 func TestAuthenticationSignInInvalidCredentialsOnWrongPassword(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	support.MakeVerifyEmailAndSignUpRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	body := transport.SignInRequest{
@@ -116,7 +116,7 @@ func TestAuthenticationSignInInvalidCredentialsOnWrongPassword(t *testing.T) {
 	payload, err := json.Marshal(body)
 	require.NoError(t, err, "serializing request failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-in", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-in", payload)
 
 	support.AssertErrorResponse(
 		t,

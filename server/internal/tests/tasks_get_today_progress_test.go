@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
-	"time"
 
 	categoriesTransport "github.com/marlonnienaber/Factum/server/internal/features/categories/types/transport"
 	tasksTransport "github.com/marlonnienaber/Factum/server/internal/features/tasks/types/transport"
@@ -16,9 +15,9 @@ import (
 
 func TestTasksGetTodayProgressUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/today-progress", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/today-progress", nil)
 
 	support.AssertErrorResponse(
 		t,
@@ -31,11 +30,11 @@ func TestTasksGetTodayProgressUnauthenticated(t *testing.T) {
 
 func TestTasksGetTodayProgressNoTasks(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/today-progress", nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/today-progress", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetTodayProgressResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode response")
@@ -46,24 +45,24 @@ func TestTasksGetTodayProgressNoTasks(t *testing.T) {
 
 func TestTasksGetTodayProgress(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	firstCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	firstCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, firstCategoryResp.Code)
 	var firstCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(firstCategoryResp.Body).Decode(&firstCategory), "failed to decode category response")
-	secondCategoryResp := support.MakeCreateCategoryRequest(t, app, "Personal", "#22c55e", cookies...)
+	secondCategoryResp := support.MakeCreateCategoryRequest(t, router, "Personal", "#22c55e", cookies...)
 	require.Equal(t, http.StatusCreated, secondCategoryResp.Code)
 	var secondCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(secondCategoryResp.Body).Decode(&secondCategory), "failed to decode category response")
 
-	today := shared.NewDate(time.Now())
-	openTasks := support.PrepareOpenDatedUntrashedTasks(t, app, firstCategory.Id, today, cookies...)
-	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, app, secondCategory.Id, today, cookies...)
+	today := shared.NewDate(sut.Clock.Now())
+	openTasks := support.PrepareOpenDatedUntrashedTasks(t, router, firstCategory.Id, today, cookies...)
+	doneTasks := support.PrepareDoneDatedUntrashedTasks(t, router, secondCategory.Id, today, cookies...)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/today-progress", nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/today-progress", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetTodayProgressResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode response")
@@ -74,31 +73,31 @@ func TestTasksGetTodayProgress(t *testing.T) {
 
 func TestTasksGetTodayProgressExcludesOtherTasks(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email, support.TestUser2Email)
-	app := sut.App
+	router := sut.Router
 	firstSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	firstUserCookies := firstSignUpResp.Result().Cookies()
 	secondSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser2Email, support.TestUser2Password)
 	secondUserCookies := secondSignUpResp.Result().Cookies()
 
-	firstCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", firstUserCookies...)
+	firstCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", firstUserCookies...)
 	require.Equal(t, http.StatusCreated, firstCategoryResp.Code)
 	var firstCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(firstCategoryResp.Body).Decode(&firstCategory), "failed to decode category response")
-	secondCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", secondUserCookies...)
+	secondCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", secondUserCookies...)
 	require.Equal(t, http.StatusCreated, secondCategoryResp.Code)
 	var secondCategory categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(secondCategoryResp.Body).Decode(&secondCategory), "failed to decode category response")
 
-	today := shared.NewDate(time.Now())
+	today := shared.NewDate(sut.Clock.Now())
 	nonToday := shared.NewDate(today.AddDate(0, 0, -1))
-	support.PrepareOpenUndatedUntrashedTasks(t, app, firstCategory.Id, firstUserCookies...)
-	support.PrepareOpenDatedUntrashedTasks(t, app, firstCategory.Id, nonToday, firstUserCookies...)
-	support.PrepareDoneDatedUntrashedTasks(t, app, firstCategory.Id, nonToday, firstUserCookies...)
-	support.PrepareTrashedTasks(t, app, firstCategory.Id, today, firstUserCookies...)
-	support.PrepareOpenDatedUntrashedTasks(t, app, secondCategory.Id, today, secondUserCookies...)
-	support.PrepareDoneDatedUntrashedTasks(t, app, secondCategory.Id, today, secondUserCookies...)
+	support.PrepareOpenUndatedUntrashedTasks(t, router, firstCategory.Id, firstUserCookies...)
+	support.PrepareOpenDatedUntrashedTasks(t, router, firstCategory.Id, nonToday, firstUserCookies...)
+	support.PrepareDoneDatedUntrashedTasks(t, router, firstCategory.Id, nonToday, firstUserCookies...)
+	support.PrepareTrashedTasks(t, router, firstCategory.Id, today, firstUserCookies...)
+	support.PrepareOpenDatedUntrashedTasks(t, router, secondCategory.Id, today, secondUserCookies...)
+	support.PrepareDoneDatedUntrashedTasks(t, router, secondCategory.Id, today, secondUserCookies...)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/today-progress", nil, firstUserCookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/today-progress", nil, firstUserCookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetTodayProgressResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode response")

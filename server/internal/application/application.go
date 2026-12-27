@@ -1,7 +1,9 @@
 package application
 
 import (
+	"context"
 	"fmt"
+
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
 	authHandlers "github.com/marlonnienaber/Factum/server/internal/features/authentication/handlers"
@@ -11,13 +13,19 @@ import (
 	categoriesServices "github.com/marlonnienaber/Factum/server/internal/features/categories/services"
 	categoriesStores "github.com/marlonnienaber/Factum/server/internal/features/categories/stores"
 	tasksHandlers "github.com/marlonnienaber/Factum/server/internal/features/tasks/handlers"
+	tasksJobs "github.com/marlonnienaber/Factum/server/internal/features/tasks/jobs"
 	tasksServices "github.com/marlonnienaber/Factum/server/internal/features/tasks/services"
 	tasksStores "github.com/marlonnienaber/Factum/server/internal/features/tasks/stores"
 	"github.com/marlonnienaber/Factum/server/internal/injections"
 	"github.com/marlonnienaber/Factum/server/internal/shared"
 )
 
-func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ...InjectionOption) (*gin.Engine, error) {
+type Application struct {
+	Router *gin.Engine
+	jobs   []shared.Job
+}
+
+func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ...InjectionOption) (*Application, error) {
 	errorTraceMessage := "initializing application failed"
 
 	gin.EnableJsonDecoderDisallowUnknownFields()
@@ -27,7 +35,7 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 
 	injectableComponents := injectableAppComponents{
 		emailService: authServices.NewDevelopmentEmailService(),
-		clock:        shared.NewDefaultClock(),
+		clock:        shared.NewDefaultClock(env.TimeZone),
 	}
 	for _, option := range injectionOptions {
 		option.inject(&injectableComponents)
@@ -47,7 +55,9 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 	categoryService := categoriesServices.NewCategoryService(db, categoryStore)
 	taskStore := tasksStores.NewTaskStore(db)
 	rankService := tasksServices.NewRankService(taskStore)
-	taskService := tasksServices.NewTaskService(db, taskStore, categoryStore, rankService)
+	taskService := tasksServices.NewTaskService(db, taskStore, categoryStore, rankService, injectableComponents.clock)
+
+	clearTrashJob := tasksJobs.NewClearTrashJob(taskStore, injectableComponents.clock)
 
 	app := gin.Default()
 	sessionMiddleware, err := shared.NewSessionConfigurationMiddleware(env, db)
@@ -133,7 +143,7 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 	)
 	api.GET(
 		"/tasks/today-progress",
-		shared.RequireAuth(tasksHandlers.NewGetTodayProgressHandler(taskStore)),
+		shared.RequireAuth(tasksHandlers.NewGetTodayProgressHandler(taskStore, injectableComponents.clock)),
 	)
 	api.GET(
 		"/tasks/scheduling-state",
@@ -149,11 +159,11 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 	)
 	api.GET(
 		"/tasks/dated-untrashed-done-today",
-		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedDoneTodayTasksHandler(taskStore)),
+		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedDoneTodayTasksHandler(taskStore, injectableComponents.clock)),
 	)
 	api.GET(
 		"/tasks/dated-untrashed-open-today",
-		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenTodayTasksHandler(taskStore)),
+		shared.RequireAuth(tasksHandlers.NewGetDatedUntrashedOpenTodayTasksHandler(taskStore, injectableComponents.clock)),
 	)
 	api.GET(
 		"/tasks/dated-untrashed-open",
@@ -164,5 +174,15 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 		shared.RequireAuth(tasksHandlers.NewGetTrashedTasksHandler(taskStore)),
 	)
 
-	return app, nil
+	return &Application{
+		Router: app,
+		jobs:   []shared.Job{clearTrashJob},
+	}, nil
+}
+
+func (app *Application) Run(ctx context.Context, address string) error {
+	for _, job := range app.jobs {
+		go job.Run(ctx)
+	}
+	return app.Router.Run(address)
 }

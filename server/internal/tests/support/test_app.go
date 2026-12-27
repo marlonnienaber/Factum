@@ -9,14 +9,14 @@ import (
 )
 
 type SystemUnderTest struct {
-	App          *gin.Engine
+	Router       *gin.Engine
 	EmailService *TestingEmailService
 	Clock        *TestingClock
 }
 
 func NewSystemUnderTest(env injections.Environment) SystemUnderTest {
 	emailService := NewTestingEmailService()
-	clock := NewTestingClock(time.Now())
+	clock := NewTestingClock(time.Now(), env.TimeZone)
 	app, err := application.NewApplication(
 		env,
 		DB,
@@ -28,7 +28,7 @@ func NewSystemUnderTest(env injections.Environment) SystemUnderTest {
 	}
 
 	return SystemUnderTest{
-		App:          app,
+		Router:       app.Router,
 		EmailService: emailService,
 		Clock:        clock,
 	}

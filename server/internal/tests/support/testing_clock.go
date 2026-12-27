@@ -4,14 +4,15 @@ import "time"
 
 type TestingClock struct {
 	currentTime time.Time
+	location    *time.Location
 }
 
-func NewTestingClock(currentTime time.Time) *TestingClock {
-	return &TestingClock{currentTime: currentTime.UTC()}
+func NewTestingClock(currentTime time.Time, location *time.Location) *TestingClock {
+	return &TestingClock{currentTime: currentTime, location: location}
 }
 
 func (clock *TestingClock) Now() time.Time {
-	return clock.currentTime
+	return clock.currentTime.In(clock.location)
 }
 
 func (clock *TestingClock) Advance(duration time.Duration) {
@@ -19,5 +20,5 @@ func (clock *TestingClock) Advance(duration time.Duration) {
 }
 
 func (clock *TestingClock) Set(currentTime time.Time) {
-	clock.currentTime = currentTime.UTC()
+	clock.currentTime = currentTime
 }

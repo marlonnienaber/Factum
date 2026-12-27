@@ -13,13 +13,13 @@ import (
 
 func TestAuthenticationGetCurrentAuthenticationSuccess(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	signInResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/current-authentication",
 		nil,
@@ -35,7 +35,7 @@ func TestAuthenticationGetCurrentAuthenticationSuccess(t *testing.T) {
 
 func TestAuthenticationGetCurrentAuthenticationNoUserForSession(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	signInResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
@@ -44,7 +44,7 @@ func TestAuthenticationGetCurrentAuthenticationNoUserForSession(t *testing.T) {
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/current-authentication",
 		nil,
@@ -62,9 +62,9 @@ func TestAuthenticationGetCurrentAuthenticationNoUserForSession(t *testing.T) {
 
 func TestAuthenticationGetCurrentAuthenticationUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/current-authentication", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/current-authentication", nil)
 
 	support.AssertErrorResponse(
 		t,
