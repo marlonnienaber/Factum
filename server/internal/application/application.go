@@ -3,6 +3,9 @@ package application
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
@@ -181,8 +184,34 @@ func NewApplication(env injections.Environment, db *sqlx.DB, injectionOptions ..
 }
 
 func (app *Application) Run(ctx context.Context, address string) error {
+	errorTraceMessage := "running application failed"
+
+	jobsCtx, stopJobs := context.WithCancel(ctx)
+	var runningJobs sync.WaitGroup
 	for _, job := range app.jobs {
-		go job.Run(ctx)
+		runningJobs.Go(func() { job.Run(jobsCtx) })
 	}
-	return app.Router.Run(address)
+
+	server := &http.Server{Addr: address, Handler: app.Router}
+	serverErrors := make(chan error, 1)
+	go func() { serverErrors <- server.ListenAndServe() }()
+
+	var err error
+	select {
+	case err = <-serverErrors:
+	case <-ctx.Done():
+		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+		if shutdownErr := server.Shutdown(shutdownCtx); shutdownErr != nil {
+			err = fmt.Errorf("shutting down server failed: %w", shutdownErr)
+		}
+		cancelShutdown()
+	}
+
+	stopJobs()
+	runningJobs.Wait()
+
+	if err != nil {
+		return fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
+	return nil
 }
