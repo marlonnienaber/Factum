@@ -37,6 +37,7 @@ var defaultTestEnvironment = injections.Environment{
 	AppUrl:              "http://localhost:5173",
 	SessionCookieSecure: false,
 	SessionSecretKey:    "test-session-secret-key",
+	TimeZone:            time.FixedZone("CET", 60*60),
 }
 
 func PrepareTestEnvironment(t *testing.T, signUpEmailWhitelist ...string) SystemUnderTest {
@@ -58,7 +59,7 @@ func MakeVerifyEmailRequest(
 		Email: email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	return MakeJsonRequest(t, sut.App, http.MethodPost, "/api/verify-email", payload)
+	return MakeJsonRequest(t, sut.Router, http.MethodPost, "/api/verify-email", payload)
 }
 
 func MakeVerifyEmailAndSignUpRequests(
@@ -85,7 +86,7 @@ func MakeVerifyEmailAndSignUpRequests(
 		Password: password,
 	})
 	require.NoError(t, err, "serializing sign-up request failed")
-	signUpResponse := MakeJsonRequest(t, sut.App, http.MethodPost, "/api/sign-up", signUpPayload)
+	signUpResponse := MakeJsonRequest(t, sut.Router, http.MethodPost, "/api/sign-up", signUpPayload)
 	require.Equal(t, http.StatusCreated, signUpResponse.Code)
 
 	return signUpResponse
@@ -106,7 +107,7 @@ func MakeVerifyEmailSignUpAndSignInRequests(
 		Password: password,
 	})
 	require.NoError(t, err, "serializing sign-in request failed")
-	signInResponse := MakeJsonRequest(t, sut.App, http.MethodPost, "/api/sign-in", signInPayload)
+	signInResponse := MakeJsonRequest(t, sut.Router, http.MethodPost, "/api/sign-in", signInPayload)
 	require.Equal(t, http.StatusOK, signInResponse.Code)
 
 	return signInResponse
@@ -114,7 +115,7 @@ func MakeVerifyEmailSignUpAndSignInRequests(
 
 func MakeCreateCategoryRequest(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	title string,
 	color string,
 	cookies ...*http.Cookie,
@@ -127,12 +128,12 @@ func MakeCreateCategoryRequest(
 	})
 	require.NoError(t, err, "serializing request failed")
 
-	return MakeJsonRequest(t, app, http.MethodPost, "/api/categories", payload, cookies...)
+	return MakeJsonRequest(t, router, http.MethodPost, "/api/categories", payload, cookies...)
 }
 
 func MakeCreateTaskRequest(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	title string,
 	description *string,
 	date *shared.Date,
@@ -149,12 +150,12 @@ func MakeCreateTaskRequest(
 	})
 	require.NoError(t, err, "serializing request failed")
 
-	return MakeJsonRequest(t, app, http.MethodPost, "/api/tasks", payload, cookies...)
+	return MakeJsonRequest(t, router, http.MethodPost, "/api/tasks", payload, cookies...)
 }
 
 func MakeTrashTaskRequest(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	taskId int64,
 	trashedDate time.Time,
 	cookies ...*http.Cookie,
@@ -166,24 +167,24 @@ func MakeTrashTaskRequest(
 		taskId,
 		url.Values{"trashedDate": {trashedDate.Format(time.RFC3339Nano)}}.Encode(),
 	)
-	return MakeJsonRequest(t, app, http.MethodPatch, path, nil, cookies...)
+	return MakeJsonRequest(t, router, http.MethodPatch, path, nil, cookies...)
 }
 
 func MakeToggleDoneRequest(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	taskId int64,
 	cookies ...*http.Cookie,
 ) *httptest.ResponseRecorder {
 	t.Helper()
 
 	path := fmt.Sprintf("/api/tasks/%d/toggle-done", taskId)
-	return MakeJsonRequest(t, app, http.MethodPatch, path, nil, cookies...)
+	return MakeJsonRequest(t, router, http.MethodPatch, path, nil, cookies...)
 }
 
 func PrepareOpenUndatedUntrashedTasks(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	categoryId int64,
 	cookies ...*http.Cookie,
 ) []tasksTransport.UndatedTaskResponse {
@@ -191,7 +192,7 @@ func PrepareOpenUndatedUntrashedTasks(
 
 	tasks := make([]tasksTransport.UndatedTaskResponse, 0, preparedPartitionTasksCount)
 	for range preparedPartitionTasksCount {
-		resp := MakeCreateTaskRequest(t, app, "Undated task", nil, nil, categoryId, cookies...)
+		resp := MakeCreateTaskRequest(t, router, "Undated task", nil, nil, categoryId, cookies...)
 		require.Equal(t, http.StatusCreated, resp.Code)
 
 		var response tasksTransport.CreateTaskResponse
@@ -210,7 +211,7 @@ func PrepareOpenUndatedUntrashedTasks(
 
 func PrepareOpenDatedUntrashedTasks(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	categoryId int64,
 	date shared.Date,
 	cookies ...*http.Cookie,
@@ -219,7 +220,7 @@ func PrepareOpenDatedUntrashedTasks(
 
 	tasks := make([]tasksTransport.DatedUntrashedTaskResponse, 0, preparedPartitionTasksCount)
 	for range preparedPartitionTasksCount {
-		resp := MakeCreateTaskRequest(t, app, "Dated task", nil, &date, categoryId, cookies...)
+		resp := MakeCreateTaskRequest(t, router, "Dated task", nil, &date, categoryId, cookies...)
 		require.Equal(t, http.StatusCreated, resp.Code)
 
 		var response tasksTransport.CreateTaskResponse
@@ -239,16 +240,16 @@ func PrepareOpenDatedUntrashedTasks(
 
 func PrepareDoneDatedUntrashedTasks(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	categoryId int64,
 	date shared.Date,
 	cookies ...*http.Cookie,
 ) []tasksTransport.DatedUntrashedTaskResponse {
 	t.Helper()
 
-	tasks := PrepareOpenDatedUntrashedTasks(t, app, categoryId, date, cookies...)
+	tasks := PrepareOpenDatedUntrashedTasks(t, router, categoryId, date, cookies...)
 	for index := range tasks {
-		resp := MakeToggleDoneRequest(t, app, tasks[index].Id, cookies...)
+		resp := MakeToggleDoneRequest(t, router, tasks[index].Id, cookies...)
 		require.Equal(t, http.StatusOK, resp.Code)
 		var toggleResponse tasksTransport.ToggleTaskDoneResponse
 		require.NoError(t, json.NewDecoder(resp.Body).Decode(&toggleResponse), "failed to decode toggle task done response")
@@ -262,7 +263,7 @@ func PrepareDoneDatedUntrashedTasks(
 
 func PrepareTrashedTasks(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	categoryId int64,
 	date shared.Date,
 	cookies ...*http.Cookie,
@@ -272,7 +273,7 @@ func PrepareTrashedTasks(
 	trashedDate := time.Date(2026, time.March, 26, 10, 30, 0, 0, time.UTC)
 
 	trashTask := func(task tasksTransport.TrashedTaskResponse) tasksTransport.TrashedTaskResponse {
-		resp := MakeTrashTaskRequest(t, app, task.Id, trashedDate, cookies...)
+		resp := MakeTrashTaskRequest(t, router, task.Id, trashedDate, cookies...)
 		require.Equal(t, http.StatusOK, resp.Code)
 		var trashTaskResponse tasksTransport.TrashTaskResponse
 		require.NoError(t, json.NewDecoder(resp.Body).Decode(&trashTaskResponse), "failed to decode trash task response")
@@ -280,7 +281,7 @@ func PrepareTrashedTasks(
 		return task
 	}
 
-	openUndatedResp := MakeCreateTaskRequest(t, app, "Open undated task", nil, nil, categoryId, cookies...)
+	openUndatedResp := MakeCreateTaskRequest(t, router, "Open undated task", nil, nil, categoryId, cookies...)
 	require.Equal(t, http.StatusCreated, openUndatedResp.Code)
 	var openUndatedCreateResponse tasksTransport.CreateTaskResponse
 	require.NoError(
@@ -294,7 +295,7 @@ func PrepareTrashedTasks(
 		Title:      "Open undated task",
 	}
 
-	openDatedResp := MakeCreateTaskRequest(t, app, "Open dated task", nil, &date, categoryId, cookies...)
+	openDatedResp := MakeCreateTaskRequest(t, router, "Open dated task", nil, &date, categoryId, cookies...)
 	require.Equal(t, http.StatusCreated, openDatedResp.Code)
 	var openDatedCreateResponse tasksTransport.CreateTaskResponse
 	require.NoError(
@@ -309,7 +310,7 @@ func PrepareTrashedTasks(
 		Date:       &date,
 	}
 
-	doneDatedResp := MakeCreateTaskRequest(t, app, "Done dated task", nil, &date, categoryId, cookies...)
+	doneDatedResp := MakeCreateTaskRequest(t, router, "Done dated task", nil, &date, categoryId, cookies...)
 	require.Equal(t, http.StatusCreated, doneDatedResp.Code)
 	var doneDatedCreateResponse tasksTransport.CreateTaskResponse
 	require.NoError(
@@ -323,7 +324,7 @@ func PrepareTrashedTasks(
 		Title:      "Done dated task",
 		Date:       &date,
 	}
-	toggleDoneResp := MakeToggleDoneRequest(t, app, doneDatedTask.Id, cookies...)
+	toggleDoneResp := MakeToggleDoneRequest(t, router, doneDatedTask.Id, cookies...)
 	require.Equal(t, http.StatusOK, toggleDoneResp.Code)
 	doneDatedTask.Done = true
 
@@ -340,7 +341,7 @@ func PrepareTrashedTasks(
 
 func MakeJsonRequest(
 	t *testing.T,
-	app *gin.Engine,
+	router *gin.Engine,
 	method string,
 	path string,
 	payload []byte,
@@ -355,7 +356,7 @@ func MakeJsonRequest(
 	}
 
 	resp := httptest.NewRecorder()
-	app.ServeHTTP(resp, req)
+	router.ServeHTTP(resp, req)
 	return resp
 }
 

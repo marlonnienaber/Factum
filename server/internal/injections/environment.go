@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
+	_ "time/tzdata"
 
 	"github.com/joho/godotenv"
 )
@@ -17,6 +19,7 @@ type Environment struct {
 	SignUpEmailWhitelist []string
 	SessionCookieSecure  bool
 	SessionSecretKey     string
+	TimeZone             *time.Location
 }
 
 func LoadEnvironment() (Environment, error) {
@@ -36,6 +39,10 @@ func LoadEnvironment() (Environment, error) {
 		return Environment{}, fmt.Errorf("%s: %w", errorTraceMessage, err)
 	}
 	sessionSecretKey := getStringEnvironmentVariable("SESSION_SECRET_KEY", "dev-session-secret-key")
+	timeZone, err := getTimeZoneEnvironmentVariable("TIME_ZONE", "Europe/Berlin")
+	if err != nil {
+		return Environment{}, fmt.Errorf("%s: %w", errorTraceMessage, err)
+	}
 
 	return Environment{
 		ServerPort:           serverPort,
@@ -45,6 +52,7 @@ func LoadEnvironment() (Environment, error) {
 		SignUpEmailWhitelist: signUpEmailWhitelist,
 		SessionCookieSecure:  sessionCookieSecure,
 		SessionSecretKey:     sessionSecretKey,
+		TimeZone:             timeZone,
 	}, nil
 }
 
@@ -69,6 +77,16 @@ func getBooleanEnvironmentVariable(key string, fallback bool) (bool, error) {
 	default:
 		return false, fmt.Errorf("invalid value for %s: %q", key, value)
 	}
+}
+
+func getTimeZoneEnvironmentVariable(key, fallback string) (*time.Location, error) {
+	value := getStringEnvironmentVariable(key, fallback)
+	location, err := time.LoadLocation(value)
+	if err != nil {
+		return nil, fmt.Errorf("invalid value for %s: %q", key, value)
+	}
+
+	return location, nil
 }
 
 func parseSignUpEmailWhitelist(whitelistString string) []string {

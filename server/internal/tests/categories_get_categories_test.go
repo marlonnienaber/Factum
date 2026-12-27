@@ -13,9 +13,9 @@ import (
 
 func TestCategoriesGetCategoriesUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/categories", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/categories", nil)
 
 	support.AssertErrorResponse(
 		t,
@@ -28,12 +28,12 @@ func TestCategoriesGetCategoriesUnauthenticated(t *testing.T) {
 
 func TestCategoriesGetCategoriesEmpty(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/categories",
 		nil,
@@ -50,7 +50,7 @@ func TestCategoriesGetCategories(t *testing.T) {
 		support.TestUser1Email,
 		support.TestUser2Email,
 	)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -63,7 +63,7 @@ func TestCategoriesGetCategories(t *testing.T) {
 		{title: "Personal", color: "#22c55e"},
 		{title: "Shopping", color: "#f97316"},
 	} {
-		createResp := support.MakeCreateCategoryRequest(t, app, category.title, category.color, cookies...)
+		createResp := support.MakeCreateCategoryRequest(t, router, category.title, category.color, cookies...)
 		require.Equal(t, http.StatusCreated, createResp.Code)
 
 		var createCategoryResponse categoriesTransport.CreateCategoryResponse
@@ -78,14 +78,14 @@ func TestCategoriesGetCategories(t *testing.T) {
 	otherSignUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser2Email, support.TestUser2Password)
 	otherCreateResp := support.MakeCreateCategoryRequest(
 		t,
-		app,
+		router,
 		"Other user's category",
 		"#3b82f6",
 		otherSignUpResp.Result().Cookies()...,
 	)
 	require.Equal(t, http.StatusCreated, otherCreateResp.Code)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/categories", nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/categories", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 
 	expectedBody, err := json.Marshal(expectedCategories)

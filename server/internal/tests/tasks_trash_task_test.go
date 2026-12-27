@@ -17,11 +17,11 @@ import (
 
 func TestTasksTrashTaskUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPatch,
 		"/api/tasks/1/trash?"+url.Values{"trashedDate": {time.Now().UTC().Format(time.RFC3339Nano)}}.Encode(),
 		nil,
@@ -38,13 +38,13 @@ func TestTasksTrashTaskUnauthenticated(t *testing.T) {
 
 func TestTasksTrashTaskInvalidId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPatch,
 		"/api/tasks/invalid/trash?"+url.Values{"trashedDate": {time.Now().UTC().Format(time.RFC3339Nano)}}.Encode(),
 		nil,
@@ -62,13 +62,13 @@ func TestTasksTrashTaskInvalidId(t *testing.T) {
 
 func TestTasksTrashTaskNotFound(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPatch,
 		"/api/tasks/1/trash?"+url.Values{"trashedDate": {time.Now().UTC().Format(time.RFC3339Nano)}}.Encode(),
 		nil,
@@ -86,20 +86,20 @@ func TestTasksTrashTaskNotFound(t *testing.T) {
 
 func TestTasksTrashTaskAlreadyTrashed(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	tasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 
 	secondTrashResp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPatch,
 		fmt.Sprintf("/api/tasks/%d/trash", tasks[0].Id),
 		nil,
@@ -117,21 +117,21 @@ func TestTasksTrashTaskAlreadyTrashed(t *testing.T) {
 
 func TestTasksTrashTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	existingTrashedTasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	tasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	existingTrashedTasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodPatch,
 		fmt.Sprintf("/api/tasks/%d/trash", tasks[0].Id),
 		nil,

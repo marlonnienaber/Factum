@@ -18,9 +18,9 @@ import (
 
 func TestTasksGetUndatedTasksUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated", nil)
 
 	support.AssertErrorResponse(
 		t,
@@ -33,13 +33,13 @@ func TestTasksGetUndatedTasksUnauthenticated(t *testing.T) {
 
 func TestTasksGetUndatedTasksInvalidRank(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/undated?"+url.Values{"rank": {"!"}}.Encode(),
 		nil,
@@ -57,62 +57,62 @@ func TestTasksGetUndatedTasksInvalidRank(t *testing.T) {
 
 func TestTasksGetUndatedTasksEmptyCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {""}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {""}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetUndatedTasksNonIntegerCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"invalid"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"invalid"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetUndatedTasksZeroCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"0"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"0"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetUndatedTasksNegativeCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"-1"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"-1"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetUndatedTasksDuplicateCategoryIdsProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"1", "1"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": {"1", "1"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetUndatedTasksTooManyCategoryIdsProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -120,28 +120,28 @@ func TestTasksGetUndatedTasksTooManyCategoryIdsProvided(t *testing.T) {
 	for index := range categoryIds {
 		categoryIds[index] = strconv.Itoa(index + 1)
 	}
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": categoryIds}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated?"+url.Values{"categoryId": categoryIds}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetUndatedTasksNoCursor(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	expectedTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	expectedTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated", nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetUndatedTasksResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -152,20 +152,20 @@ func TestTasksGetUndatedTasksNoCursor(t *testing.T) {
 
 func TestTasksGetUndatedTasksCursor(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	tasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	tasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 	cursor := tasks[0]
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/undated?"+url.Values{"rank": {cursor.Rank}}.Encode(),
 		nil,
@@ -181,33 +181,33 @@ func TestTasksGetUndatedTasksCursor(t *testing.T) {
 
 func TestTasksGetUndatedTasksFiltersByCategoryIds(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	firstCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	firstCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, firstCategoryResp.Code)
 	var firstCategory categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(firstCategoryResp.Body).Decode(&firstCategory), "failed to decode first category response")
 
-	secondCategoryResp := support.MakeCreateCategoryRequest(t, app, "Personal", "#22c55e", cookies...)
+	secondCategoryResp := support.MakeCreateCategoryRequest(t, router, "Personal", "#22c55e", cookies...)
 	require.Equal(t, http.StatusCreated, secondCategoryResp.Code)
 	var secondCategory categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(secondCategoryResp.Body).Decode(&secondCategory), "failed to decode second category response")
 
-	thirdCategoryResp := support.MakeCreateCategoryRequest(t, app, "Errands", "#ef4444", cookies...)
+	thirdCategoryResp := support.MakeCreateCategoryRequest(t, router, "Errands", "#ef4444", cookies...)
 	require.Equal(t, http.StatusCreated, thirdCategoryResp.Code)
 	var thirdCategory categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(thirdCategoryResp.Body).Decode(&thirdCategory), "failed to decode third category response")
 
-	firstCategoryTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, firstCategory.Id, cookies...)
-	secondCategoryTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, secondCategory.Id, cookies...)
+	firstCategoryTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, firstCategory.Id, cookies...)
+	secondCategoryTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, secondCategory.Id, cookies...)
 	expectedTasks := append(secondCategoryTasks, firstCategoryTasks...)
-	support.PrepareOpenUndatedUntrashedTasks(t, app, thirdCategory.Id, cookies...)
+	support.PrepareOpenUndatedUntrashedTasks(t, router, thirdCategory.Id, cookies...)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/undated?"+url.Values{
 			"categoryId": {
@@ -228,11 +228,11 @@ func TestTasksGetUndatedTasksFiltersByCategoryIds(t *testing.T) {
 
 func TestTasksGetUndatedTasksHasMore(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
@@ -241,7 +241,7 @@ func TestTasksGetUndatedTasksHasMore(t *testing.T) {
 	expectedTasks := make([]tasksTransport.UndatedTaskResponse, 0, taskBatchSize+1)
 	for index := range taskBatchSize + 1 {
 		title := fmt.Sprintf("Task %d", index+1)
-		createTaskResp := support.MakeCreateTaskRequest(t, app, title, nil, nil, category.Id, cookies...)
+		createTaskResp := support.MakeCreateTaskRequest(t, router, title, nil, nil, category.Id, cookies...)
 		require.Equal(t, http.StatusCreated, createTaskResp.Code)
 		var task tasksTransport.CreateTaskResponse
 		require.NoError(t, json.NewDecoder(createTaskResp.Body).Decode(&task), "failed to decode task response")
@@ -255,7 +255,7 @@ func TestTasksGetUndatedTasksHasMore(t *testing.T) {
 	slices.Reverse(expectedTasks)
 	expectedTasks = expectedTasks[:taskBatchSize]
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/undated", nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/undated", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetUndatedTasksResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")

@@ -16,13 +16,13 @@ import (
 
 func TestAuthenticationVerifyEmailInvalidEmail(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(transport.VerifyEmailRequest{
 		Email: "adaexample.com",
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", payload)
 
 	support.AssertValidationErrorResponse(t, resp, "email", "email must be a valid email address.")
 	assert.Empty(t, sut.EmailService.CreatedJobs)
@@ -30,22 +30,22 @@ func TestAuthenticationVerifyEmailInvalidEmail(t *testing.T) {
 
 func TestAuthenticationVerifyEmailMissingEmail(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", []byte(`{}`))
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", []byte(`{}`))
 	support.AssertValidationErrorResponse(t, resp, "email", "email must be a valid email address.")
 	assert.Empty(t, sut.EmailService.CreatedJobs)
 }
 
 func TestAuthenticationVerifyEmailEmailNotWhitelisted(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(transport.VerifyEmailRequest{
 		Email: support.TestUser2Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", payload)
 
 	require.Equal(t, http.StatusNoContent, resp.Code)
 	assert.Empty(t, resp.Body.String(), "expected an empty response body")
@@ -54,7 +54,7 @@ func TestAuthenticationVerifyEmailEmailNotWhitelisted(t *testing.T) {
 
 func TestAuthenticationVerifyEmailEmailAlreadyInUse(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	require.Len(t, sut.EmailService.CreatedJobs, 1)
@@ -65,7 +65,7 @@ func TestAuthenticationVerifyEmailEmailAlreadyInUse(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", payload)
 
 	require.Equal(t, http.StatusNoContent, resp.Code)
 	assert.Empty(t, resp.Body.String(), "expected an empty response body")
@@ -74,13 +74,13 @@ func TestAuthenticationVerifyEmailEmailAlreadyInUse(t *testing.T) {
 
 func TestAuthenticationVerifyEmailMinutelySendLimit(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	firstPayload, err := json.Marshal(transport.VerifyEmailRequest{
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	firstResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", firstPayload)
+	firstResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", firstPayload)
 
 	require.Equal(t, http.StatusNoContent, firstResp.Code)
 	assert.Empty(t, firstResp.Body.String(), "expected an empty response body")
@@ -92,7 +92,7 @@ func TestAuthenticationVerifyEmailMinutelySendLimit(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	secondResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", secondPayload)
+	secondResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", secondPayload)
 
 	require.Equal(t, http.StatusNoContent, secondResp.Code)
 	assert.Empty(t, secondResp.Body.String(), "expected an empty response body")
@@ -104,7 +104,7 @@ func TestAuthenticationVerifyEmailMinutelySendLimit(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	thirdResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", thirdPayload)
+	thirdResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", thirdPayload)
 
 	require.Equal(t, http.StatusNoContent, thirdResp.Code)
 	assert.Empty(t, thirdResp.Body.String(), "expected an empty response body")
@@ -113,14 +113,14 @@ func TestAuthenticationVerifyEmailMinutelySendLimit(t *testing.T) {
 
 func TestAuthenticationVerifyEmailHourlySendLimit(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	for index := range 5 {
 		firstPayload, err := json.Marshal(transport.VerifyEmailRequest{
 			Email: support.TestUser1Email,
 		})
 		require.NoError(t, err, "serializing verify-email request failed")
-		firstResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", firstPayload)
+		firstResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", firstPayload)
 
 		require.Equal(t, http.StatusNoContent, firstResp.Code)
 		assert.Empty(t, firstResp.Body.String(), "expected an empty response body")
@@ -132,7 +132,7 @@ func TestAuthenticationVerifyEmailHourlySendLimit(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	secondResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", secondPayload)
+	secondResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", secondPayload)
 
 	require.Equal(t, http.StatusNoContent, secondResp.Code)
 	assert.Empty(t, secondResp.Body.String(), "expected an empty response body")
@@ -143,7 +143,7 @@ func TestAuthenticationVerifyEmailHourlySendLimit(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	thirdResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", thirdPayload)
+	thirdResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", thirdPayload)
 
 	require.Equal(t, http.StatusNoContent, thirdResp.Code)
 	assert.Empty(t, thirdResp.Body.String(), "expected an empty response body")
@@ -152,14 +152,14 @@ func TestAuthenticationVerifyEmailHourlySendLimit(t *testing.T) {
 
 func TestAuthenticationVerifyEmailDailySendLimit(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	for index := range 10 {
 		firstPayload, err := json.Marshal(transport.VerifyEmailRequest{
 			Email: support.TestUser1Email,
 		})
 		require.NoError(t, err, "serializing verify-email request failed")
-		firstResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", firstPayload)
+		firstResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", firstPayload)
 
 		require.Equal(t, http.StatusNoContent, firstResp.Code)
 		assert.Empty(t, firstResp.Body.String(), "expected an empty response body")
@@ -171,7 +171,7 @@ func TestAuthenticationVerifyEmailDailySendLimit(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	secondResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", secondPayload)
+	secondResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", secondPayload)
 
 	require.Equal(t, http.StatusNoContent, secondResp.Code)
 	assert.Empty(t, secondResp.Body.String(), "expected an empty response body")
@@ -183,7 +183,7 @@ func TestAuthenticationVerifyEmailDailySendLimit(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	thirdResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", thirdPayload)
+	thirdResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", thirdPayload)
 
 	require.Equal(t, http.StatusNoContent, thirdResp.Code)
 	assert.Empty(t, thirdResp.Body.String(), "expected an empty response body")
@@ -192,13 +192,13 @@ func TestAuthenticationVerifyEmailDailySendLimit(t *testing.T) {
 
 func TestAuthenticationVerifyEmailSuccess(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(transport.VerifyEmailRequest{
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", payload)
 
 	require.Equal(t, http.StatusNoContent, resp.Code)
 	assert.Empty(t, resp.Body.String(), "expected an empty response body")
@@ -219,13 +219,13 @@ func TestAuthenticationVerifyEmailSuccess(t *testing.T) {
 
 func TestAuthenticationVerifyEmailNormalizesEmail(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	payload, err := json.Marshal(transport.VerifyEmailRequest{
 		Email: strings.ToUpper(support.TestUser1Email),
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", payload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", payload)
 
 	require.Equal(t, http.StatusNoContent, resp.Code)
 	assert.Empty(t, resp.Body.String(), "expected an empty response body")
@@ -235,13 +235,13 @@ func TestAuthenticationVerifyEmailNormalizesEmail(t *testing.T) {
 
 func TestAuthenticationVerifyEmailResendInvalidatesPreviousToken(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 
 	firstPayload, err := json.Marshal(transport.VerifyEmailRequest{
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	firstResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", firstPayload)
+	firstResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", firstPayload)
 
 	require.Equal(t, http.StatusNoContent, firstResp.Code)
 	assert.Empty(t, firstResp.Body.String(), "expected an empty response body")
@@ -258,7 +258,7 @@ func TestAuthenticationVerifyEmailResendInvalidatesPreviousToken(t *testing.T) {
 		Email: support.TestUser1Email,
 	})
 	require.NoError(t, err, "serializing verify-email request failed")
-	secondResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/verify-email", secondPayload)
+	secondResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/verify-email", secondPayload)
 
 	require.Equal(t, http.StatusNoContent, secondResp.Code)
 	assert.Empty(t, secondResp.Body.String(), "expected an empty response body")
@@ -275,7 +275,7 @@ func TestAuthenticationVerifyEmailResendInvalidatesPreviousToken(t *testing.T) {
 		Password: support.TestUser1Password,
 	})
 	require.NoError(t, err, "serializing sign-up request failed")
-	resp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-up", signUpPayload)
+	resp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-up", signUpPayload)
 
 	support.AssertErrorResponse(
 		t,
@@ -290,7 +290,7 @@ func TestAuthenticationVerifyEmailResendInvalidatesPreviousToken(t *testing.T) {
 		Password: support.TestUser1Password,
 	})
 	require.NoError(t, err, "serializing sign-up request failed")
-	signUpResp := support.MakeJsonRequest(t, app, http.MethodPost, "/api/sign-up", newSignUpPayload)
+	signUpResp := support.MakeJsonRequest(t, router, http.MethodPost, "/api/sign-up", newSignUpPayload)
 
 	require.Equal(t, http.StatusCreated, signUpResp.Code)
 }

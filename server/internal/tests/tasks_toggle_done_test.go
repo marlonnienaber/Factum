@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
-	"time"
 
 	categoriesTransport "github.com/marlonnienaber/Factum/server/internal/features/categories/types/transport"
 	tasksTransport "github.com/marlonnienaber/Factum/server/internal/features/tasks/types/transport"
@@ -17,9 +16,9 @@ import (
 
 func TestTasksToggleDoneUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/1/toggle-done", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/1/toggle-done", nil)
 
 	support.AssertErrorResponse(
 		t,
@@ -32,42 +31,42 @@ func TestTasksToggleDoneUnauthenticated(t *testing.T) {
 
 func TestTasksToggleDoneInvalidId(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/invalid/toggle-done", nil, signUpResp.Result().Cookies()...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/invalid/toggle-done", nil, signUpResp.Result().Cookies()...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_task_id", "Task id must be a positive integer.")
 }
 
 func TestTasksToggleDoneTaskNotFound(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, "/api/tasks/1/toggle-done", nil, signUpResp.Result().Cookies()...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, "/api/tasks/1/toggle-done", nil, signUpResp.Result().Cookies()...)
 
 	support.AssertErrorResponse(t, resp, http.StatusNotFound, "task_not_found", "No task exists for the provided id.")
 }
 
 func TestTasksToggleDoneForDatedOpenUntrashedTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	destinationTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	sourceTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	destinationTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	sourceTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	task := sourceTasks[0]
 	lastDestinationTask := destinationTasks[len(destinationTasks)-1]
 	expectedRank, err := fracdex.KeyBetween(lastDestinationTask.Rank, "")
 	require.NoError(t, err, "generating expected rank failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.ToggleTaskDoneResponse
@@ -79,22 +78,22 @@ func TestTasksToggleDoneForDatedOpenUntrashedTask(t *testing.T) {
 
 func TestTasksToggleDoneForDatedDoneUntrashedTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	sourceTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
-	destinationTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	sourceTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
+	destinationTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	task := sourceTasks[0]
 	firstDestinationTask := destinationTasks[0]
 	expectedRank, err := fracdex.KeyBetween("", firstDestinationTask.Rank)
 	require.NoError(t, err, "generating expected rank failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.ToggleTaskDoneResponse
@@ -106,23 +105,23 @@ func TestTasksToggleDoneForDatedDoneUntrashedTask(t *testing.T) {
 
 func TestTasksToggleDoneForUndatedOpenUntrashedTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	today := shared.NewDate(time.Now())
-	destinationTasks := support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, today, cookies...)
-	sourceTasks := support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
+	today := shared.NewDate(sut.Clock.Now())
+	destinationTasks := support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, today, cookies...)
+	sourceTasks := support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
 	task := sourceTasks[0]
 	lastDestinationTask := destinationTasks[len(destinationTasks)-1]
 	expectedRank, err := fracdex.KeyBetween(lastDestinationTask.Rank, "")
 	require.NoError(t, err, "generating expected rank failed")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.ToggleTaskDoneResponse
@@ -134,15 +133,15 @@ func TestTasksToggleDoneForUndatedOpenUntrashedTask(t *testing.T) {
 
 func TestTasksToggleDoneForUndatedOpenTrashedTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	var task tasksTransport.TrashedTaskResponse
 	for _, candidate := range tasks {
 		if !candidate.Done && candidate.Date == nil {
@@ -152,26 +151,26 @@ func TestTasksToggleDoneForUndatedOpenTrashedTask(t *testing.T) {
 	}
 	require.NotZero(t, task.Id, "expected an open undated trashed task")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.ToggleTaskDoneResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&response), "failed to decode toggle task done response")
-	require.Equal(t, shared.NewDate(time.Now()), response.Date)
+	require.Equal(t, shared.NewDate(sut.Clock.Now()), response.Date)
 	require.Nil(t, response.Rank)
 }
 
 func TestTasksToggleDoneForDatedDoneTrashedTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	var task tasksTransport.TrashedTaskResponse
 	for _, candidate := range tasks {
 		if candidate.Done && candidate.Date != nil {
@@ -181,7 +180,7 @@ func TestTasksToggleDoneForDatedDoneTrashedTask(t *testing.T) {
 	}
 	require.NotZero(t, task.Id, "expected a done dated trashed task")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.ToggleTaskDoneResponse
@@ -192,15 +191,15 @@ func TestTasksToggleDoneForDatedDoneTrashedTask(t *testing.T) {
 
 func TestTasksToggleDoneForDatedOpenTrashedTask(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
-	tasks := support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	tasks := support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 	var task tasksTransport.TrashedTaskResponse
 	for _, candidate := range tasks {
 		if !candidate.Done && candidate.Date != nil {
@@ -210,7 +209,7 @@ func TestTasksToggleDoneForDatedOpenTrashedTask(t *testing.T) {
 	}
 	require.NotZero(t, task.Id, "expected an open dated trashed task")
 
-	resp := support.MakeJsonRequest(t, app, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodPatch, fmt.Sprintf("/api/tasks/%d/toggle-done", task.Id), nil, cookies...)
 
 	require.Equal(t, http.StatusOK, resp.Code)
 	var response tasksTransport.ToggleTaskDoneResponse

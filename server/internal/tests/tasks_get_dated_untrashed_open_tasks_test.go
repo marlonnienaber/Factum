@@ -20,9 +20,9 @@ import (
 
 func TestTasksGetDatedUntrashedOpenTasksUnauthenticated(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t)
-	app := sut.App
+	router := sut.Router
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open", nil)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open", nil)
 
 	support.AssertErrorResponse(
 		t,
@@ -35,13 +35,13 @@ func TestTasksGetDatedUntrashedOpenTasksUnauthenticated(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksInvalidDateProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/dated-untrashed-open?"+url.Values{
 			"date": {"invalid"},
@@ -62,13 +62,13 @@ func TestTasksGetDatedUntrashedOpenTasksInvalidDateProvided(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksInvalidRankProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/dated-untrashed-open?"+url.Values{
 			"date": {"2026-03-25"},
@@ -89,62 +89,62 @@ func TestTasksGetDatedUntrashedOpenTasksInvalidRankProvided(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksEmptyCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {""}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {""}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetDatedUntrashedOpenTasksNonIntegerCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"invalid"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"invalid"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetDatedUntrashedOpenTasksZeroCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"0"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"0"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetDatedUntrashedOpenTasksNegativeCategoryIdProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"-1"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"-1"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetDatedUntrashedOpenTasksDuplicateCategoryIdsProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"1", "1"}}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": {"1", "1"}}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetDatedUntrashedOpenTasksTooManyCategoryIdsProvided(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
@@ -152,20 +152,20 @@ func TestTasksGetDatedUntrashedOpenTasksTooManyCategoryIdsProvided(t *testing.T)
 	for index := range categoryIds {
 		categoryIds[index] = strconv.Itoa(index + 1)
 	}
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": categoryIds}.Encode(), nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open?"+url.Values{"categoryId": categoryIds}.Encode(), nil, cookies...)
 
 	support.AssertErrorResponse(t, resp, http.StatusBadRequest, "invalid_query_parameter", "URL contains an invalid query parameter")
 }
 
 func TestTasksGetDatedUntrashedOpenTasksDateWithoutRank(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/dated-untrashed-open?"+url.Values{"date": {"2026-03-25"}}.Encode(),
 		nil,
@@ -183,13 +183,13 @@ func TestTasksGetDatedUntrashedOpenTasksDateWithoutRank(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksRankWithoutDate(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/dated-untrashed-open?"+url.Values{"rank": {"a0"}}.Encode(),
 		nil,
@@ -207,27 +207,27 @@ func TestTasksGetDatedUntrashedOpenTasksRankWithoutDate(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksWithoutCursor(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	today := shared.NewDate(time.Now())
+	today := shared.NewDate(sut.Clock.Now())
 	pastDate := shared.NewDate(today.AddDate(0, 0, -1))
 	futureDate := shared.NewDate(today.AddDate(0, 0, 1))
-	pastTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
-	futureTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
-	todayTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, today, cookies...)
+	pastTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, pastDate, cookies...)
+	futureTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, futureDate, cookies...)
+	todayTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, today, cookies...)
 	expectedTasks := append(append(pastTasks, todayTasks...), futureTasks...)
-	support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
-	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, pastDate, cookies...)
+	support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open", nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetDatedUntrashedTasksResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
@@ -238,30 +238,30 @@ func TestTasksGetDatedUntrashedOpenTasksWithoutCursor(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksWithCursor(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
-	today := shared.NewDate(time.Now())
+	today := shared.NewDate(sut.Clock.Now())
 	pastDate := shared.NewDate(today.AddDate(0, 0, -1))
 	futureDate := shared.NewDate(today.AddDate(0, 0, 1))
-	pastTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
-	futureTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, futureDate, cookies...)
-	todayTasks := support.PrepareOpenDatedUntrashedTasks(t, app, category.Id, today, cookies...)
+	pastTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, pastDate, cookies...)
+	futureTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, futureDate, cookies...)
+	todayTasks := support.PrepareOpenDatedUntrashedTasks(t, router, category.Id, today, cookies...)
 	cursor := pastTasks[0]
 	expectedTasks := append(append(pastTasks[1:], todayTasks...), futureTasks...)
-	support.PrepareDoneDatedUntrashedTasks(t, app, category.Id, pastDate, cookies...)
-	support.PrepareOpenUndatedUntrashedTasks(t, app, category.Id, cookies...)
-	support.PrepareTrashedTasks(t, app, category.Id, support.TestTaskDate, cookies...)
+	support.PrepareDoneDatedUntrashedTasks(t, router, category.Id, pastDate, cookies...)
+	support.PrepareOpenUndatedUntrashedTasks(t, router, category.Id, cookies...)
+	support.PrepareTrashedTasks(t, router, category.Id, support.TestTaskDate, cookies...)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/dated-untrashed-open?"+url.Values{
 			"date": {cursor.Date.Format(time.DateOnly)},
@@ -280,34 +280,34 @@ func TestTasksGetDatedUntrashedOpenTasksWithCursor(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksFiltersByCategoryIds(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	firstCategoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	firstCategoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, firstCategoryResp.Code)
 	var firstCategory categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(firstCategoryResp.Body).Decode(&firstCategory), "failed to decode first category response")
 
-	secondCategoryResp := support.MakeCreateCategoryRequest(t, app, "Personal", "#22c55e", cookies...)
+	secondCategoryResp := support.MakeCreateCategoryRequest(t, router, "Personal", "#22c55e", cookies...)
 	require.Equal(t, http.StatusCreated, secondCategoryResp.Code)
 	var secondCategory categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(secondCategoryResp.Body).Decode(&secondCategory), "failed to decode second category response")
 
-	thirdCategoryResp := support.MakeCreateCategoryRequest(t, app, "Errands", "#ef4444", cookies...)
+	thirdCategoryResp := support.MakeCreateCategoryRequest(t, router, "Errands", "#ef4444", cookies...)
 	require.Equal(t, http.StatusCreated, thirdCategoryResp.Code)
 	var thirdCategory categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(thirdCategoryResp.Body).Decode(&thirdCategory), "failed to decode third category response")
 
-	today := shared.NewDate(time.Now())
-	firstCategoryTasks := support.PrepareOpenDatedUntrashedTasks(t, app, firstCategory.Id, today, cookies...)
-	secondCategoryTasks := support.PrepareOpenDatedUntrashedTasks(t, app, secondCategory.Id, today, cookies...)
+	today := shared.NewDate(sut.Clock.Now())
+	firstCategoryTasks := support.PrepareOpenDatedUntrashedTasks(t, router, firstCategory.Id, today, cookies...)
+	secondCategoryTasks := support.PrepareOpenDatedUntrashedTasks(t, router, secondCategory.Id, today, cookies...)
 	expectedTasks := append(secondCategoryTasks, firstCategoryTasks...)
-	support.PrepareOpenDatedUntrashedTasks(t, app, thirdCategory.Id, today, cookies...)
+	support.PrepareOpenDatedUntrashedTasks(t, router, thirdCategory.Id, today, cookies...)
 
 	resp := support.MakeJsonRequest(
 		t,
-		app,
+		router,
 		http.MethodGet,
 		"/api/tasks/dated-untrashed-open?"+url.Values{
 			"categoryId": {
@@ -328,22 +328,22 @@ func TestTasksGetDatedUntrashedOpenTasksFiltersByCategoryIds(t *testing.T) {
 
 func TestTasksGetDatedUntrashedOpenTasksHasMore(t *testing.T) {
 	sut := support.PrepareTestEnvironment(t, support.TestUser1Email)
-	app := sut.App
+	router := sut.Router
 	signUpResp := support.MakeVerifyEmailSignUpAndSignInRequests(t, sut, support.TestUser1Email, support.TestUser1Password)
 	cookies := signUpResp.Result().Cookies()
 
-	categoryResp := support.MakeCreateCategoryRequest(t, app, "Work", "#3b82f6", cookies...)
+	categoryResp := support.MakeCreateCategoryRequest(t, router, "Work", "#3b82f6", cookies...)
 	require.Equal(t, http.StatusCreated, categoryResp.Code)
 	var category categoriesTransport.CreateCategoryResponse
 	require.NoError(t, json.NewDecoder(categoryResp.Body).Decode(&category), "failed to decode category response")
 
 	const taskBatchSize = 50
-	today := shared.NewDate(time.Now())
+	today := shared.NewDate(sut.Clock.Now())
 	nonToday := shared.NewDate(today.AddDate(0, 0, -1))
 	expectedTasks := make([]tasksTransport.DatedUntrashedTaskResponse, 0, taskBatchSize+1)
 	for index := range taskBatchSize + 1 {
 		title := fmt.Sprintf("Task %d", index+1)
-		createTaskResp := support.MakeCreateTaskRequest(t, app, title, nil, &nonToday, category.Id, cookies...)
+		createTaskResp := support.MakeCreateTaskRequest(t, router, title, nil, &nonToday, category.Id, cookies...)
 		require.Equal(t, http.StatusCreated, createTaskResp.Code)
 		var task tasksTransport.CreateTaskResponse
 		require.NoError(t, json.NewDecoder(createTaskResp.Body).Decode(&task), "failed to decode task response")
@@ -358,7 +358,7 @@ func TestTasksGetDatedUntrashedOpenTasksHasMore(t *testing.T) {
 	slices.Reverse(expectedTasks)
 	expectedTasks = expectedTasks[:taskBatchSize]
 
-	resp := support.MakeJsonRequest(t, app, http.MethodGet, "/api/tasks/dated-untrashed-open", nil, cookies...)
+	resp := support.MakeJsonRequest(t, router, http.MethodGet, "/api/tasks/dated-untrashed-open", nil, cookies...)
 	require.Equal(t, http.StatusOK, resp.Code)
 	var respBody tasksTransport.GetDatedUntrashedTasksResponse
 	require.NoError(t, json.NewDecoder(resp.Body).Decode(&respBody), "failed to decode task response")
